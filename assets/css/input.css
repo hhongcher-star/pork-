@@ -318,3 +318,10 @@
 
 .checkout-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px}.checkout-confirm,.checkout-download{min-width:0;min-height:48px;display:flex;align-items:center;justify-content:center;gap:7px;padding:0 10px;border-radius:4px;font-size:13px;font-weight:700}.checkout-confirm svg,.checkout-download svg{width:17px;height:17px;flex:none}.checkout-confirm{border:1px solid #e2dcda;background:#eeeae8;color:#9a8e89;cursor:not-allowed}.checkout-download{border:1px solid #8b1515;background:#8b1515;color:#fff;cursor:pointer}.checkout-download:hover{background:#6f1010}.checkout-download:disabled{opacity:.7;cursor:wait}.checkout-actions .checkout-download-hint{margin:10px 0 0;font-size:11px;line-height:1.6;color:#81736d}
 @media(max-width:350px){.checkout-buttons{grid-template-columns:1fr}}
+
+/* Keep navigation visible and leave room for it when jumping to sections. */
+:root{--site-header-height:70px}
+html{scroll-padding-top:var(--site-header-height)}
+.site-header{position:sticky;top:0;z-index:100}
+@media(min-width:768px){.checkout-actions{top:calc(var(--site-header-height) + 20px)}}
+@media(max-width:767px){:root{--site-header-height:68px}.catalog-categories{top:calc(var(--site-header-height) + 10px);max-height:calc(100vh - var(--site-header-height) - 20px)}}
