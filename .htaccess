@@ -1,0 +1,9 @@
+Options -Indexes
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule ^(config|includes|database|components|node_modules)(/|$) - [F,L,NC]
+RewriteRule (^|/)\. - [F,L]
+</IfModule>
+<FilesMatch "^(package(-lock)?\.json|tailwind\.config\.js|README\.md)$">
+Require all denied
+</FilesMatch>

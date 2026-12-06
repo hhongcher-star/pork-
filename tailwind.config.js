@@ -1,0 +1,1 @@
+module.exports = { content: ['./*.php', './includes/**/*.php', './components/**/*.php'], theme: { extend: { colors: { brand: '#8B1515', accent: '#B91C1C', canvas: '#FAF9F6', ink: '#222222' } } }, plugins: [] };

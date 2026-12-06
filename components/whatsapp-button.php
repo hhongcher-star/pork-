@@ -1,0 +1,1 @@
+<a class="whatsapp-float" href="<?= e(WHATSAPP_URL) ?>" target="_blank" rel="noopener noreferrer" aria-label="通过 WhatsApp 联系我们"><img class="whatsapp-icon" src="<?= e(url('assets/icons/whatsapp.svg')) ?>" alt="" aria-hidden="true"></a>

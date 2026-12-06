@@ -1,0 +1,261 @@
+document.addEventListener('DOMContentLoaded', () => {
+  if (window.lucide) window.lucide.createIcons();
+  const toggle = document.querySelector('.menu-toggle');
+  const nav = document.querySelector('#main-nav');
+  if (toggle && nav) {
+    toggle.addEventListener('click', () => {
+      const open = toggle.getAttribute('aria-expanded') === 'true';
+      toggle.setAttribute('aria-expanded', String(!open));
+      toggle.setAttribute('aria-label', open ? '打开菜单' : '关闭菜单');
+      nav.classList.toggle('is-open', !open);
+    });
+    nav.querySelectorAll('a').forEach(link => link.addEventListener('click', () => { nav.classList.remove('is-open'); toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-label', '打开菜单'); }));
+  }
+});
+
+function initialiseWeightControls(root = document) {
+  root.querySelectorAll('.product-cart-form, .cart-quantity').forEach(form => {
+    if (form.dataset.weightReady === 'true') return;
+    form.dataset.weightReady = 'true';
+    const input = form.querySelector('input[name="quantity"]');
+    const output = form.querySelector('output');
+    const grams = form.querySelector('.weight-grams');
+    const minus = form.querySelector('.weight-minus');
+    const plus = form.querySelector('.weight-plus');
+    const price = Number(form.dataset.priceSen);
+    const readTenths = () => {
+      const value = input.value;
+      const amount = Number(value);
+      if (!/^(?:0|[1-9]\d{0,3})(?:\.\d)?$/.test(value) || amount < 0.1 || amount > 1000) return null;
+      return Math.round(amount * 10);
+    };
+    const update = () => {
+      const tenths = readTenths();
+      if (grams) grams.textContent = tenths === null ? '— g' : (tenths * 100).toLocaleString('en-MY') + ' g';
+      if (output) {
+        const cents = tenths === null ? null : Math.floor((price * tenths + 5) / 10);
+        output.textContent = cents === null ? '—' : 'RM ' + (cents / 100).toLocaleString('en-MY', {minimumFractionDigits:2, maximumFractionDigits:2});
+      }
+      minus.disabled = tenths !== null && tenths <= 1;
+      plus.disabled = tenths !== null && tenths >= 10000;
+    };
+    const step = delta => {
+      const tenths = readTenths();
+      if (tenths === null) { input.reportValidity(); return; }
+      const next = Math.max(1, Math.min(10000, tenths + delta));
+      if (next === tenths) return;
+      input.value = (next / 10).toFixed(1).replace(/\.0$/, '');
+      update();
+      if (form.classList.contains('cart-quantity')) form.requestSubmit();
+    };
+    minus.addEventListener('click', () => step(-1));
+    plus.addEventListener('click', () => step(1));
+    input.addEventListener('input', update);
+    if (form.classList.contains('cart-quantity') && form.closest('.cart-view') && window.fetch) {
+      const manualUpdate = form.querySelector('.cart-update');
+      if (manualUpdate) manualUpdate.hidden = true;
+      input.addEventListener('change', () => { if (input.reportValidity()) form.requestSubmit(); });
+    }
+    update();
+  });
+}
+document.addEventListener('DOMContentLoaded', () => initialiseWeightControls());
+
+document.addEventListener('DOMContentLoaded', () => {
+  const button = document.querySelector('[data-download-receipt]');
+  const receipt = document.querySelector('.receipt');
+  if (!button || !receipt) return;
+  const status = document.querySelector('[data-checkout-status]');
+  const asDataUrl = blob => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      const stylesheet = document.querySelector('link[rel="stylesheet"]');
+      if (!stylesheet) throw new Error('Stylesheet unavailable');
+      const response = await fetch(stylesheet.href);
+      if (!response.ok) throw new Error('Stylesheet unavailable');
+      const css = await response.text();
+      const copy = receipt.cloneNode(true);
+      await Promise.all(Array.from(copy.querySelectorAll('img')).map(async img => {
+        const imageUrl = new URL(img.getAttribute('src'), document.baseURI);
+        img.src = imageUrl.href;
+        try {
+          const imageResponse = await fetch(imageUrl.href);
+          if (imageResponse.ok) img.src = await asDataUrl(await imageResponse.blob());
+        } catch (_) { /* Keep the original image URL when it cannot be embedded. */ }
+      }));
+      const html = '<!doctype html><html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>采购清单 - 南马鲜肉批发</title><style>' + css + '\nbody{background:#f5f5f5;padding:24px}.receipt{max-width:750px;margin:0 auto}@media print{body{padding:0}}</style></head><body>' + copy.outerHTML + '</body></html>';
+      const objectUrl = URL.createObjectURL(new Blob([html], {type: 'text/html;charset=utf-8'}));
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = 'southern-fresh-meat-receipt.html';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 10000);
+    } catch (_) {
+      if (status) status.textContent = '收据下载失败，请检查网络后重试。清单尚未提交订单。';
+    } finally {
+      button.disabled = false;
+    }
+  });
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  const forms = document.querySelectorAll('.product-cart-form[data-cart-api]');
+  if (!forms.length || !window.fetch) return;
+  const notice = document.createElement('div');
+  notice.className = 'cart-toast';
+  notice.setAttribute('role', 'status');
+  notice.setAttribute('aria-live', 'polite');
+  document.body.appendChild(notice);
+  let noticeTimer;
+  const showNotice = (message, isError = false) => {
+    notice.textContent = message;
+    notice.classList.toggle('is-error', isError);
+    notice.classList.add('is-visible');
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => notice.classList.remove('is-visible'), 3200);
+  };
+  const updateCount = count => {
+    document.querySelectorAll('.cart-count, .cart-float-count').forEach(badge => {
+      badge.textContent = String(count);
+      badge.classList.remove('cart-count-bump');
+      void badge.offsetWidth;
+      badge.classList.add('cart-count-bump');
+    });
+    document.querySelectorAll('.cart-nav-link, .cart-float').forEach(link => {
+      link.setAttribute('aria-label', '购物车，' + count + ' 种商品');
+    });
+  };
+  const flyToCart = form => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const image = form.closest('.product-card')?.querySelector('.product-photo img');
+    const destination = document.querySelector('.cart-float') || document.querySelector('.cart-nav-link');
+    if (!image || !destination || !image.animate) return;
+    const imgRect = image.getBoundingClientRect();
+    const btnRect = form.querySelector('.product-cart-button').getBoundingClientRect();
+    const target = destination.getBoundingClientRect();
+    const imgVisible = imgRect.bottom > 0 && imgRect.top < innerHeight;
+    const x = imgVisible ? imgRect.left + imgRect.width / 2 : btnRect.left + btnRect.width / 2;
+    const y = imgVisible ? imgRect.top + imgRect.height / 2 : btnRect.top + btnRect.height / 2;
+    const clone = image.cloneNode();
+    clone.className = 'cart-fly-image';
+    clone.alt = '';
+    clone.style.left = (x - 32) + 'px';
+    clone.style.top = (y - 32) + 'px';
+    document.body.appendChild(clone);
+    const dx = target.left + target.width / 2 - x;
+    const dy = target.top + target.height / 2 - y;
+    const anim = clone.animate([{transform:'translate(0,0) scale(1)', opacity:1}, {transform:`translate(${dx * .55}px, ${dy * .55 - 55}px) scale(.7)`, opacity:1, offset:.55}, {transform:`translate(${dx}px, ${dy}px) scale(.15)`, opacity:.25}], {duration:650, easing:'ease-in-out', fill:'forwards'});
+    anim.onfinish = () => clone.remove();
+    anim.oncancel = () => clone.remove();
+  };
+  forms.forEach(form => form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    const button = form.querySelector('.product-cart-button');
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const response = await fetch(form.dataset.cartApi, {method:'POST', body:new FormData(form), credentials:'same-origin', headers:{'Accept':'application/json'}});
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.message || '加入失败，请重试。');
+      try { flyToCart(form); } catch (_) { /* Cart was saved even if the animation is unavailable. */ }
+      updateCount(result.count);
+      showNotice(form.dataset.productName + ' 已加入购物车');
+    } catch (error) {
+      showNotice(error instanceof Error ? error.message : '网络异常，请重试。', true);
+    } finally { button.disabled = false; }
+  }));
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  const view = document.querySelector('.cart-view[data-cart-api]');
+  if (!view || !window.fetch) return;
+  const status = document.querySelector('.cart-inline-status');
+  let busy = false;
+  let statusTimer;
+  const announce = (message, error = false) => {
+    status.hidden = false;
+    status.textContent = message;
+    status.classList.toggle('is-error', error);
+    clearTimeout(statusTimer);
+    if (!error) statusTimer = setTimeout(() => { status.hidden = true; }, 2200);
+  };
+  view.addEventListener('submit', async event => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    event.preventDefault();
+    if (busy || !form.reportValidity()) return;
+    const payload = new FormData(form);
+    const productId = payload.get('product_id');
+    const action = payload.get('action');
+    const focused = document.activeElement;
+    const focusClass = focused?.classList.contains('weight-plus') ? 'weight-plus' : focused?.classList.contains('weight-minus') ? 'weight-minus' : null;
+    const controls = [...view.querySelectorAll('button, input:not([type="hidden"])')].map(element => [element, element.disabled]);
+    busy = true;
+    view.setAttribute('aria-busy', 'true');
+    controls.forEach(([element]) => { element.disabled = true; });
+    status.hidden = true;
+    try {
+      const response = await fetch(view.dataset.cartApi, {method: 'POST', body: payload, credentials: 'same-origin', headers: {'Accept': 'application/json'}});
+      const result = await response.json();
+      if (!response.ok || !result.ok || typeof result.html !== 'string') throw new Error(result.message || '更新失败，请重试。');
+      view.innerHTML = result.html;
+      initialiseWeightControls(view);
+      if (window.lucide) window.lucide.createIcons();
+      document.querySelectorAll('.cart-count, .cart-float-count').forEach(badge => { badge.textContent = String(result.count); });
+      document.querySelectorAll('.cart-nav-link, .cart-float').forEach(link => { link.setAttribute('aria-label', '购物车，' + result.count + ' 种商品'); });
+      const heading = document.querySelector('.cart-heading-count');
+      if (heading) heading.textContent = result.count + ' 种商品';
+      document.querySelectorAll('.cart-notice').forEach(element => element.remove());
+      if (action !== 'update') announce(result.message);
+      if (action === 'update' && focusClass && typeof productId === 'string') {
+        const targetForm = [...view.querySelectorAll('.cart-quantity')].find(item => item.querySelector('input[name="product_id"]')?.value === productId);
+        targetForm?.querySelector('.' + focusClass)?.focus({preventScroll: true});
+      }
+    } catch (error) {
+      announce(error instanceof Error ? error.message : '网络异常，请检查后重试。', true);
+    } finally {
+      controls.forEach(([element, wasDisabled]) => { if (element.isConnected) element.disabled = wasDisabled; });
+      busy = false;
+      view.setAttribute('aria-busy', 'false');
+    }
+  });
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  const dialog = document.querySelector('.product-preview');
+  if (!dialog || typeof dialog.showModal !== 'function') return;
+  const image = dialog.querySelector('.product-preview-image');
+  const title = dialog.querySelector('#product-preview-title');
+  const close = dialog.querySelector('.product-preview-close');
+  let opener = null;
+  document.addEventListener('click', event => {
+    const link = event.target.closest('[data-image-preview]');
+    if (!link) return;
+    event.preventDefault();
+    opener = link;
+    const name = link.dataset.productName || '商品';
+    title.textContent = name;
+    image.src = link.href;
+    image.alt = name + '图片';
+    dialog.showModal();
+    document.body.classList.add('product-preview-open');
+    close.focus();
+  });
+  close.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+  dialog.addEventListener('close', () => {
+    document.body.classList.remove('product-preview-open');
+    image.removeAttribute('src');
+    if (opener && opener.isConnected) opener.focus({preventScroll: true});
+    opener = null;
+  });
+});

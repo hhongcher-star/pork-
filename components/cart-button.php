@@ -1,0 +1,1 @@
+<a class="cart-float" href="<?= e(url('cart.php')) ?>" aria-label="查看购物车，<?= cart_count() ?> 种商品"><i data-lucide="shopping-cart" aria-hidden="true"></i><span class="cart-float-count" aria-hidden="true"><?= cart_count() ?></span></a>

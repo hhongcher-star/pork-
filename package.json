@@ -1,0 +1,1 @@
+{"name":"southern-fresh-meat","version":"1.0.0","private":true,"scripts":{"build:css":"tailwindcss -i ./assets/css/input.css -o ./assets/css/styles.css --minify"},"devDependencies":{"tailwindcss":"3.4.17"}}
