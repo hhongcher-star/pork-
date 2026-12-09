@@ -1,11 +1,13 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../config/database.php';
 function e(?string $value): string { return htmlspecialchars($value ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function url(string $path = ''): string { return BASE_PATH . '/' . ltrim($path, '/'); }
 function csrf_token(): string { if (empty($_SESSION['csrf_token'])) { $_SESSION['csrf_token'] = bin2hex(random_bytes(32)); } return $_SESSION['csrf_token']; }
 function csrf_valid(?string $token): bool { return is_string($token) && isset($_SESSION['csrf_token']) && hash_equals($_SESSION['csrf_token'], $token); }
 function product_image_url(string $image): string {
+    if (preg_match('/^upload:([a-f0-9]{32}\.(?:jpg|png|webp))$/D', $image, $match)) { return url('product-image.php?f=' . rawurlencode($match[1])); }
     $images = [
         'pork-shoulder-photo' => 'https://upload.wikimedia.org/wikipedia/commons/6/6b/Pork_Shoulder%2C_Coppa_Cut_%286853905869%29.jpg',
         'pork-fat-photo' => 'https://upload.wikimedia.org/wikipedia/commons/4/46/Pork_suet_%281%29.jpg',
@@ -14,30 +16,48 @@ function product_image_url(string $image): string {
     return $images[$image] ?? url('assets/images/products/' . $image);
 }
 function categories(): array {
-    return array_map(static fn(array $product): array => ['name' => $product['name'], 'image' => $product['image']], product_catalog());
+    $groups = product_groups();
+    $categories = [];
+    foreach (product_catalog() as $product) {
+        $slug = $product['category'];
+        if (isset($groups[$slug]) && !isset($categories[$slug])) {
+            $categories[$slug] = ['slug'=>$slug, 'name'=>$groups[$slug]['name'], 'image'=>$product['image']];
+        }
+    }
+    return array_values($categories);
 }
-/** Sample products: prices in sen per kilogram, pending business confirmation. */
-function product_catalog(): array { return [
- ['id'=>'hind-leg','category'=>'fresh-pork','price_sen'=>2300,'name'=>'无皮后腿肉','subtitle'=>'精选鲜肉，适合多种烹调','image'=>'hind-leg-generated.jpg'],
- ['id'=>'shoulder','category'=>'fresh-pork','price_sen'=>2600,'name'=>'无皮梅头肉','subtitle'=>'肉质鲜嫩，适合餐饮采购','image'=>'pork-shoulder-photo'],
- ['id'=>'sliced-pork','category'=>'fresh-pork','price_sen'=>2500,'name'=>'新鲜肉片','subtitle'=>'便捷备料，满足日常所需','image'=>'sliced.jpg'],
- ['id'=>'trimmings','category'=>'fresh-pork','price_sen'=>1800,'name'=>'肉头','subtitle'=>'适合多种餐饮备料需求','image'=>'pork-trimmings-generated.jpg'],
- ['id'=>'pork-fat','category'=>'fat-offal','price_sen'=>900,'name'=>'猪油','subtitle'=>'适合加工及烹调使用','image'=>'pork-fat-photo'],
- ['id'=>'minced-pork','category'=>'fresh-pork','price_sen'=>2200,'name'=>'肉碎','subtitle'=>'多用途食材，适合批量采购','image'=>'minced.jpg'],
- ['id'=>'pork-bones','category'=>'bones','price_sen'=>1500,'name'=>'猪大骨','subtitle'=>'适合熬汤和餐饮备料','image'=>'bones.jpg'],
- ['id'=>'chicken-breast','category'=>'chicken','price_sen'=>1600,'name'=>'冷冻鸡胸','subtitle'=>'冷冻储存，方便采购','image'=>'chicken-breast-photo'],
- ['id'=>'frozen-food','category'=>'frozen','price_sen'=>1800,'name'=>'各类冷冻食品','subtitle'=>'多种冷冻食材，欢迎选购','image'=>'frozen-assortment-generated.jpg']
-]; }
-function product_groups(): array { return [
- 'fresh-pork'=>['name'=>'鲜猪肉类','icon'=>'beef'],
- 'bones'=>['name'=>'猪骨类','icon'=>'bone'],
- 'fat-offal'=>['name'=>'猪油及副产品','icon'=>'circle-dot'],
- 'chicken'=>['name'=>'冷冻鸡肉','icon'=>'drumstick'],
- 'frozen'=>['name'=>'各类冷冻食品','icon'=>'snowflake']
-]; }
+/** Prices are read from the database for every request, never from the client. */
+function product_catalog(bool $includeInactive = false): array {
+    $sql = "SELECT p.id AS db_id, p.category_id, COALESCE(p.slug, CONCAT('p-', p.id)) AS code, c.slug AS category, p.name_zh, p.description, p.image_path, p.price_per_kg, p.active FROM products p JOIN categories c ON c.id = p.category_id";
+    if (!$includeInactive) { $sql .= ' WHERE p.active = 1 AND p.price_per_kg IS NOT NULL'; }
+    $sql .= ' ORDER BY p.id';
+    $rows = database()->query($sql)->fetchAll();
+    return array_map(static fn(array $p): array => [
+        'id' => $p['code'], 'db_id' => (int)$p['db_id'], 'category_id' => (int)$p['category_id'], 'category' => $p['category'],
+        'price_sen' => $p['price_per_kg'] === null ? null : (int)round((float)$p['price_per_kg'] * 100),
+        'name' => $p['name_zh'], 'subtitle' => $p['description'] ?? '',
+        'image' => $p['image_path'] ?: 'product-placeholder.svg', 'active' => (bool)$p['active'],
+    ], $rows);
+}
+function product_groups(): array {
+    $icons = ['fresh-pork'=>'beef', 'bones'=>'bone', 'fat-offal'=>'circle-dot', 'chicken'=>'drumstick', 'frozen'=>'snowflake'];
+    $groups = [];
+    foreach (database()->query('SELECT slug, name_zh FROM categories ORDER BY id') as $row) {
+        $groups[$row['slug']] = ['name'=>$row['name_zh'], 'icon'=>$icons[$row['slug']] ?? 'package'];
+    }
+    return $groups;
+}
 function featured_products(): array {
     $catalog = array_column(product_catalog(), null, 'id');
-    return [$catalog['hind-leg'], $catalog['shoulder'], $catalog['sliced-pork'], $catalog['minced-pork']];
+    $featured = [];
+    foreach (['hind-leg', 'shoulder', 'sliced-pork', 'minced-pork'] as $id) {
+        if (isset($catalog[$id])) { $featured[$id] = $catalog[$id]; }
+    }
+    foreach ($catalog as $id=>$product) {
+        if (count($featured) >= 4) { break; }
+        $featured[$id] = $product;
+    }
+    return array_values($featured);
 }
 
 /** Return only known products and validated quantities, stored as tenths of a kilogram. */
@@ -50,6 +70,10 @@ function cart_items(): array {
         if (isset($catalog[$id]) && is_int($tenths) && $tenths >= 1 && $tenths <= 10000) {
             $items[$id] = $catalog[$id] + ['tenths' => $tenths];
         }
+    }
+    if (count($items) !== count($saved)) {
+        $_SESSION['cart'] = array_map(static fn(array $item): int => $item['tenths'], $items);
+        $_SESSION['cart_error'] = '部分商品已下架或不可购买，已从购物车移除。';
     }
     return $items;
 }
@@ -77,6 +101,7 @@ function cart_apply($action, $id, $quantity): array {
     $tenths = parse_kg($quantity);
     if ($tenths === null) { return [false, '请输入 0.1 至 1000 公斤的数量，最多保留一位小数。']; }
     if ($action === 'update' && !isset($saved[$id])) { return [false, '商品不在购物车中，请重新选择。']; }
+    if ($action === 'add' && !isset($saved[$id]) && count($saved) >= 100) { return [false, '购物车最多可添加 100 种商品。']; }
     $newQuantity = $action === 'add' ? ($saved[$id] ?? 0) + $tenths : $tenths;
     if ($newQuantity > 10000) { return [false, '单个商品数量不能超过 1000 公斤。']; }
     $saved[$id] = $newQuantity;

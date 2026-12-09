@@ -1,4 +1,17 @@
 <?php
-http_response_code(503);
-header('Content-Type: text/plain; charset=utf-8');
-echo '管理后台尚未开放。';
+declare(strict_types=1);
+$adminPage = 'products'; $adminTitle = '商品管理';
+require __DIR__ . '/../includes/admin-header.php';
+$products = product_catalog(true); $groups = product_groups();
+?>
+<div class="page-heading"><div><div class="page-kicker">PRODUCTS <span></span></div><h1>商品管理</h1><p>新增和修改商品资料，管理商品展示状态。</p></div><div class="heading-actions"><a class="secondary-button admin-action" href="<?= e(url('admin/categories.php?dialog=1')) ?>" data-open-categories>管理分类</a><a class="primary-button admin-action" href="<?= e(url('admin/product-form.php')) ?>">＋ 新增商品</a></div></div>
+<?php if (!empty($_SESSION['admin_flash'])): ?><p class="admin-flash" role="status"><?= e($_SESSION['admin_flash']) ?></p><?php unset($_SESSION['admin_flash']); endif; ?>
+<div class="product-intro"><div><span class="intro-icon"><?= admin_icon('products') ?></span><div><strong>您的商品目录</strong><p>保存后的修改会显示在前台商品目录。</p></div></div><span><?= count($products) ?> 款商品</span></div>
+<section class="panel list-panel"><div class="panel-header"><div><h2>商品列表</h2><p>管理商品名称、分类与价格</p></div></div><div class="list-tools product-tools"><p>全部商品 <strong><?= count($products) ?></strong></p><label class="search-box"><?= admin_icon('search') ?><span class="sr-only">搜索商品</span><input type="search" data-product-search placeholder="搜索商品名称或分类"></label></div>
+<div class="table-scroll"><table class="admin-table product-table"><thead><tr><th>商品</th><th>分类</th><th>参考价格</th><th>状态</th><th>操作</th></tr></thead><tbody>
+<?php foreach ($products as $product): $groupName = $groups[$product['category']]['name'] ?? ''; ?>
+<tr data-product-row data-search="<?= e($product['name'] . ' ' . $groupName) ?>"><td class="product-card-heading"><div class="product-cell"><img src="<?= e(product_image_url($product['image'])) ?>" alt=""><span><strong><?= e($product['name']) ?></strong><small><?= e($product['subtitle']) ?></small></span></div></td><td data-label="分类"><span><?= e($groupName) ?></span></td><td class="amount" data-label="参考价格"><span><?= $product['price_sen'] === null ? '待设置' : 'RM ' . e(number_format($product['price_sen'] / 100, 2, '.', '')) ?> <small class="unit">/ kg</small></span></td><td data-label="状态"><span class="status <?= $product['active'] ? 'completed' : 'pending' ?>"><i></i><?= $product['active'] ? '展示中' : '已下架' ?></span></td><td data-label="操作"><div class="product-row-actions"><a class="edit-button" href="<?= e(url('admin/product-form.php?id=' . $product['db_id'])) ?>"><?= admin_icon('edit') ?> 编辑</a><a class="delete-product-link" href="<?= e(url('admin/delete-product.php?id=' . $product['db_id'])) ?>" aria-label="删除<?= e($product['name']) ?>"><?= admin_icon('delete') ?> 删除</a></div></td></tr>
+<?php endforeach; ?>
+</tbody></table><div class="empty-results" <?= $products ? 'hidden' : '' ?>>暂无商品。</div></div><div class="table-foot">共 <span data-product-count><?= count($products) ?></span> 款商品</div><nav class="product-pagination" data-product-pagination aria-label="商品分页" hidden><button type="button" data-product-previous>上一页</button><span data-product-page-info aria-live="polite"></span><button type="button" data-product-next>下一页</button></nav></section>
+<dialog class="category-modal" id="category-dialog" aria-labelledby="category-dialog-title"><div class="category-modal-head"><strong id="category-dialog-title">管理商品分类</strong><button type="button" data-close-categories aria-label="关闭分类管理">×</button></div><iframe src="<?= e(url('admin/categories.php?dialog=1')) ?>" title="分类管理"></iframe></dialog>
+<?php require __DIR__ . '/../includes/admin-footer.php'; ?>

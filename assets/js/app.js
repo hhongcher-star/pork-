@@ -62,6 +62,45 @@ function initialiseWeightControls(root = document) {
 document.addEventListener('DOMContentLoaded', () => initialiseWeightControls());
 
 document.addEventListener('DOMContentLoaded', () => {
+  const region = document.querySelector('[data-shipping-region]');
+  const retry = document.querySelector('[data-shipping-recalculate]');
+  const status = document.querySelector('[data-shipping-status]');
+  const form = region?.form;
+  if (!form || !retry || !status) return;
+  if (!window.fetch) { retry.hidden = false; return; }
+  const submit = form.querySelector('[value="submit"]');
+  const quote = form.querySelector('[name="quote"]');
+  let currentRequest = 0;
+  region.addEventListener('change', async () => {
+    const requestId = ++currentRequest;
+    submit.disabled = true;
+    retry.hidden = true;
+    status.textContent = '正在计算运费…';
+    try {
+      const data = new FormData(form);
+      data.set('checkout_action', 'recalculate');
+      const response = await fetch(form.action, { method: 'POST', body: data, credentials: 'same-origin' });
+      if (!response.ok) throw new Error('Calculation failed');
+      const result = new DOMParser().parseFromString(await response.text(), 'text/html');
+      if (requestId !== currentRequest) return;
+      const updatedSummary = result.querySelector('[data-checkout-summary]');
+      const updatedTotals = result.querySelector('.receipt-totals');
+      const updatedQuote = result.querySelector('.checkout-form [name="quote"]');
+      if (!updatedSummary || !updatedTotals || !updatedQuote) throw new Error('Calculation unavailable');
+      document.querySelector('[data-checkout-summary]').replaceWith(updatedSummary);
+      document.querySelector('.receipt-totals').replaceWith(updatedTotals);
+      quote.value = updatedQuote.value;
+      status.textContent = region.value ? '运费已自动更新。' : '请选择配送地区。';
+      submit.disabled = false;
+    } catch (_) {
+      if (requestId !== currentRequest) return;
+      status.textContent = '暂时无法自动计算运费，请重试。';
+      retry.hidden = false;
+    }
+  });
+});
+
+document.addEventListener('DOMContentLoaded', () => {
   const button = document.querySelector('[data-download-receipt]');
   const receipt = document.querySelector('.receipt');
   if (!button || !receipt) return;
@@ -99,7 +138,7 @@ document.addEventListener('DOMContentLoaded', () => {
       link.remove();
       setTimeout(() => URL.revokeObjectURL(objectUrl), 10000);
     } catch (_) {
-      if (status) status.textContent = '收据下载失败，请检查网络后重试。清单尚未提交订单。';
+      if (status) status.textContent = '采购清单下载失败，请检查网络后重试。';
     } finally {
       button.disabled = false;
     }

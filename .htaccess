@@ -1,6 +1,7 @@
 Options -Indexes
 <IfModule mod_rewrite.c>
 RewriteEngine On
+RewriteRule ^private-([a-f0-9]{64})/?$ admin/access.php?key=$1 [L,QSA]
 RewriteRule ^(config|includes|database|components|node_modules)(/|$) - [F,L,NC]
 RewriteRule (^|/)\. - [F,L]
 </IfModule>

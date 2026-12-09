@@ -1,10 +1,36 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/orders.php';
+$error = '';
+$form = ['name'=>'', 'phone'=>'', 'address'=>'', 'date'=>'', 'region'=>''];
+$todayIso = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kuala_Lumpur')))->format('Y-m-d');
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    foreach ($form as $key => $unused) { $form[$key] = is_string($_POST[$key] ?? null) ? trim($_POST[$key]) : ''; }
+    $token = $_POST['csrf_token'] ?? null;
+    $action = is_string($_POST['checkout_action'] ?? null) ? $_POST['checkout_action'] : 'submit';
+    $dateValue = $form['date'] !== '' ? DateTimeImmutable::createFromFormat('!Y-m-d', $form['date']) : null;
+    if (!is_string($token) || !csrf_valid($token)) { $error = '页面已过期，请刷新后重试。'; }
+    elseif (!in_array($action, ['submit','recalculate'], true)) { $error = '请求无效，请重试。'; }
+    elseif (!in_array($form['region'], ['west','east'], true)) { $error = '请选择西马或东马配送地区。'; }
+    elseif ($action === 'recalculate') { /* Recalculate without requiring customer details. */ }
+    elseif (!preg_match('/^.{1,160}$/us', $form['name']) || !preg_match('/^[+0-9 ()-]{6,30}$/D', $form['phone']) || strlen(preg_replace('/\D/', '', $form['phone'])) < 6 || !preg_match('/^.{1,1000}$/us', $form['address'])) { $error = '请填写姓名、有效电话号码和配送地址。'; }
+    elseif ($form['date'] !== '' && (!$dateValue || $dateValue->format('Y-m-d') !== $form['date'] || $form['date'] < $todayIso)) { $error = '请选择今天或之后的配送日期。'; }
+    else {
+        try {
+            $quote = is_string($_POST['quote'] ?? null) ? $_POST['quote'] : '';
+            submit_guest_order($form['name'], $form['phone'], $form['address'], $form['date'] !== '' ? $form['date'] : null, $form['region'], $quote);
+            header('Location: ' . url('order-success.php'), true, 303); exit;
+        } catch (DomainException $exception) { $error = $exception->getMessage(); }
+        catch (Throwable $exception) { error_log('Order submission failed: ' . $exception->getMessage()); $error = '订单暂时无法提交，请稍后重试。'; }
+    }
+}
 $items = cart_items();
+$rules = shipping_rules();
+$quote = hash_hmac('sha256', cart_quote($items, $rules, $form['region']), csrf_token());
 $totalTenths = array_sum(array_column($items, 'tenths'));
 $totalSen = 0;
 foreach ($items as $item) { $totalSen += line_total_sen($item['price_sen'], $item['tenths']); }
+$amounts = in_array($form['region'], ['west','east'], true) ? shipping_calculate($totalSen, $rules, $form['region']) : null;
 $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kuala_Lumpur')))->format('d/m/Y');
 $pageTitle = '结账清单';
 $hideFloatingCart = true;
@@ -32,10 +58,22 @@ require __DIR__ . '/includes/header.php';
               </article>
             <?php endforeach; ?>
           </div>
-          <div class="receipt-totals"><div><span><i data-lucide="tag" aria-hidden="true"></i> 商品种类</span><strong><?= count($items) ?> 种</strong></div><div><span><i data-lucide="scale" aria-hidden="true"></i> 总重量</span><strong><?= e(format_kg($totalTenths)) ?> kg</strong></div><div class="receipt-grand-total"><span>商品合计</span><strong><?= e(money_sen($totalSen)) ?></strong></div></div>
+          <div class="receipt-totals"><div><span><i data-lucide="tag" aria-hidden="true"></i> 商品种类</span><strong><?= count($items) ?> 种</strong></div><div><span><i data-lucide="scale" aria-hidden="true"></i> 总重量</span><strong><?= e(format_kg($totalTenths)) ?> kg</strong></div><div><span>商品合计</span><strong><?= e(money_sen($totalSen)) ?></strong></div><div><span>实付运费<?= $amounts && $amounts['free'] ? '（已免运费）' : '' ?></span><strong><?= $amounts ? e(money_sen($amounts['shipping_sen'])) : '选择地区后计算' ?></strong></div><?php if ($amounts && $amounts['discount_sen'] > 0): ?><div><span>其中已省运费</span><strong><?= e(money_sen($amounts['discount_sen'])) ?></strong></div><?php endif; ?><?php if ($amounts && $amounts['gift'] !== null): ?><div><span>满额赠礼</span><strong><?= e($amounts['gift']) ?></strong></div><?php endif; ?><div class="receipt-grand-total"><span>订单合计</span><strong><?= $amounts ? e(money_sen($amounts['total_sen'])) : '待计算' ?></strong></div></div>
           <div class="receipt-end"><img class="receipt-watermark" src="<?= e(url('assets/icons/pig.svg')) ?>" alt="" aria-hidden="true"><span>感谢您选择南马鲜肉批发</span><small>采购清单 · 南马鲜肉批发</small><small>此清单尚未提交订单。</small></div>
         </section>
-        <aside class="checkout-actions"><span class="section-kicker">ORDER SUMMARY</span><h2>确认您的采购清单</h2><p>请检查商品、重量和金额，并下载收据留存。</p><div class="checkout-actions-total"><span>商品合计</span><strong><?= e(money_sen($totalSen)) ?></strong></div><div class="checkout-buttons"><button class="checkout-confirm" type="button" disabled><i data-lucide="credit-card" aria-hidden="true"></i> 结算</button><button class="checkout-download" type="button" data-download-receipt><i data-lucide="download" aria-hidden="true"></i> 下载收据</button></div><p class="checkout-download-hint">收据将保存为 HTML 文件，可打开后打印或另存为 PDF。</p><a class="checkout-edit" href="<?= e(url('cart.php')) ?>">返回修改购物车</a><p class="checkout-status" role="status" data-checkout-status><i data-lucide="info" aria-hidden="true"></i> 结算功能尚未接入，清单尚未提交订单。</p></aside>
+        <aside class="checkout-actions"><span class="section-kicker">ORDER SUMMARY</span><h2>确认您的采购清单</h2><p>填写资料后提交订单，我们会联系您确认付款及配送安排。</p><div data-checkout-summary><div class="checkout-charge"><span>商品合计</span><strong><?= e(money_sen($totalSen)) ?></strong></div><div class="checkout-charge"><span>实付运费<?= $amounts && $amounts['free'] ? '（已免运费）' : '' ?></span><strong><?= $amounts ? e(money_sen($amounts['shipping_sen'])) : '选择地区后计算' ?></strong></div><?php if ($amounts && $amounts['discount_sen'] > 0): ?><div class="checkout-charge"><span>其中已省运费</span><strong><?= e(money_sen($amounts['discount_sen'])) ?></strong></div><?php endif; ?><?php if ($amounts && $amounts['gift'] !== null): ?><div class="checkout-charge"><span>满额赠礼</span><strong><?= e($amounts['gift']) ?></strong></div><?php endif; ?><div class="checkout-actions-total"><span>订单合计</span><strong><?= $amounts ? e(money_sen($amounts['total_sen'])) : '待计算' ?></strong></div></div>
+          <?php if ($error !== ''): ?><p class="checkout-form-error" role="alert"><?= e($error) ?></p><?php endif; ?>
+          <form class="checkout-form" method="post" action="<?= e(url('checkout.php')) ?>">
+            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="quote" value="<?= e($quote) ?>">
+            <label>配送地区<select name="region" data-shipping-region required><option value="">请选择配送地区</option><option value="west"<?= $form['region'] === 'west' ? ' selected' : '' ?>>西马</option><option value="east"<?= $form['region'] === 'east' ? ' selected' : '' ?>>东马</option></select></label>
+            <button class="checkout-recalculate" type="submit" name="checkout_action" value="recalculate" formnovalidate data-shipping-recalculate hidden>重新计算运费</button><noscript><button class="checkout-recalculate" type="submit" name="checkout_action" value="recalculate" formnovalidate>计算配送运费</button></noscript><span class="checkout-shipping-status" data-shipping-status role="status" aria-live="polite"></span>
+            <label>联系人姓名<input name="name" value="<?= e($form['name']) ?>" maxlength="160" autocomplete="name" required></label>
+            <label>联系电话<input name="phone" type="tel" value="<?= e($form['phone']) ?>" maxlength="30" autocomplete="tel" required></label>
+            <label>配送地址<textarea name="address" rows="3" maxlength="1000" autocomplete="street-address" required><?= e($form['address']) ?></textarea></label>
+            <label>期望配送日期（选填）<input name="date" type="date" min="<?= e($todayIso) ?>" value="<?= e($form['date']) ?>"></label>
+            <button class="checkout-confirm" type="submit" name="checkout_action" value="submit">提交订单 <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+          </form>
+          <button class="checkout-download" type="button" data-download-receipt><i data-lucide="download" aria-hidden="true"></i> 下载采购清单</button><p class="checkout-download-hint">清单可打开后打印或另存为 PDF。</p><a class="checkout-edit" href="<?= e(url('cart.php')) ?>">返回修改购物车</a><p class="checkout-status" role="status" data-checkout-status>提交后由我们联系您确认，暂不在线付款。</p></aside>
       </div>
     <?php endif; ?>
   </div>

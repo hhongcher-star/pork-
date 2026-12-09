@@ -9,7 +9,7 @@ $min = $get('min');
 $max = $get('max');
 $sort = $get('sort');
 $sort = in_array($sort, ['price-low', 'price-high'], true) ? $sort : '';
-$pricePattern = '/^(?:0|[1-9]\d{0,5})(?:\.\d{1,2})?$/D';
+$pricePattern = '/^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/D';
 $filterError = '';
 if (($min !== '' && !preg_match($pricePattern, $min)) || ($max !== '' && !preg_match($pricePattern, $max))) {
     $filterError = '请输入有效的价格范围。';
@@ -41,6 +41,7 @@ require __DIR__ . '/includes/header.php';
         <?php include __DIR__ . '/components/catalog-filter.php'; ?>
       </aside>
       <section class="catalog-results" aria-labelledby="catalog-title"><div class="catalog-toolbar"><div><span class="section-kicker">OUR COLLECTION</span><h2 id="catalog-title"><?= e($title) ?></h2><p>共 <?= count($products) ?> 件商品</p></div><form class="catalog-sort" method="get" action="<?= e(url('products.php')) ?>#catalog"><label for="catalog-sort">排序</label><?php if ($category !== ''): ?><input type="hidden" name="category" value="<?= e($category) ?>"><?php endif; ?><?php if ($min !== ''): ?><input type="hidden" name="min" value="<?= e($min) ?>"><?php endif; ?><?php if ($max !== ''): ?><input type="hidden" name="max" value="<?= e($max) ?>"><?php endif; ?><select id="catalog-sort" name="sort"><option value="">默认排序</option><option value="price-low"<?= $sort === 'price-low' ? ' selected' : '' ?>>价格从低到高</option><option value="price-high"<?= $sort === 'price-high' ? ' selected' : '' ?>>价格从高到低</option></select><button type="submit">应用</button></form></div>
+      <details class="catalog-mobile-filter"<?= $min !== '' || $max !== '' || $sort !== '' || $filterError !== '' ? ' open' : '' ?>><summary><i data-lucide="sliders-horizontal" aria-hidden="true"></i> 价格筛选与排序</summary><?php include __DIR__ . '/components/catalog-filter.php'; ?><form class="catalog-sort catalog-mobile-sort" method="get" action="<?= e(url('products.php')) ?>#catalog"><?php if ($category !== ''): ?><input type="hidden" name="category" value="<?= e($category) ?>"><?php endif; ?><?php if ($min !== ''): ?><input type="hidden" name="min" value="<?= e($min) ?>"><?php endif; ?><?php if ($max !== ''): ?><input type="hidden" name="max" value="<?= e($max) ?>"><?php endif; ?><label class="sr-only" for="catalog-mobile-sort">排序方式</label><select id="catalog-mobile-sort" name="sort" aria-label="排序方式"><option value="">默认排序</option><option value="price-low"<?= $sort === 'price-low' ? ' selected' : '' ?>>价格从低到高</option><option value="price-high"<?= $sort === 'price-high' ? ' selected' : '' ?>>价格从高到低</option></select><button type="submit">应用</button></form></details>
       <?php if ($products): ?><div class="product-grid catalog-grid"><?php foreach ($products as $product) { include __DIR__ . '/components/product-card.php'; } ?></div><?php else: ?><div class="catalog-empty"><i data-lucide="search-x" aria-hidden="true"></i><h3>没有找到符合条件的商品</h3><p>试试其他分类或调整价格范围。</p><a class="button button-primary" href="<?= e(url('products.php#catalog')) ?>">查看全部产品</a></div><?php endif; ?>
       </section>
     </div>
