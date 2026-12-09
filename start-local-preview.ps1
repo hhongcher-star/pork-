@@ -7,7 +7,8 @@ $mysql = Join-Path $xampp 'mysql\bin\mysql.exe'
 $mysqld = Join-Path $xampp 'mysql\bin\mysqld.exe'
 $php = Join-Path $xampp 'php\php.exe'
 $dbDir = Join-Path $env:USERPROFILE '.codex\visualizations\2026\12\07\01a2506e-5416-78a1-9692-f3bd0c2ff9fe\mysql-local'
-$loginUrl = 'http://localhost:8080/admin/login.php'
+$previewUrl = 'http://localhost:8080/'
+$privateShortcut = Join-Path (Split-Path $PSScriptRoot -Parent) 'admin-local.url'
 
 function Test-Port([string]$address, [int]$port) {
     $client = [System.Net.Sockets.TcpClient]::new()
@@ -27,8 +28,8 @@ function Get-DatabaseDirectory {
 }
 function Test-Website {
     try {
-        $page = Invoke-WebRequest -Uri $loginUrl -UseBasicParsing -TimeoutSec 3
-        return $page.StatusCode -eq 200 -and $page.Content -match 'ADMIN PORTAL' -and $page.Content -match 'name="csrf_token"'
+        $page = Invoke-WebRequest -Uri $previewUrl -UseBasicParsing -TimeoutSec 3
+        return $page.StatusCode -eq 200 -and $page.Content -match 'SOUTHERN FRESH MEAT WHOLESALE'
     } catch { return $false }
 }
 
@@ -64,8 +65,11 @@ try {
         if (-not $ready) { throw 'Preview website could not be started.' }
         Write-Host 'Preview website started.'
     } else { Write-Host 'Preview website is already running.' }
-    Write-Host "Ready: $loginUrl"
-    if (-not $NoBrowser) { Start-Process $loginUrl }
+    Write-Host "Ready: $previewUrl"
+    if (-not $NoBrowser) {
+        if (Test-Path -LiteralPath $privateShortcut -PathType Leaf) { Start-Process $privateShortcut }
+        else { Start-Process $previewUrl }
+    }
     exit 0
 } catch {
     Write-Host "Could not start the preview: $($_.Exception.Message)" -ForegroundColor Red

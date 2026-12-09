@@ -12,6 +12,13 @@ function is_admin(): bool { return isset($_SESSION['admin_id']) && is_int($_SESS
 function admin_entry_hash(): ?string {
     $configured = getenv('SFM_ADMIN_ENTRY_HASH');
     if ($configured === false || $configured === '') { $configured = sfm_private_config()['SFM_ADMIN_ENTRY_HASH'] ?? null; }
+    if (($configured === null || $configured === '') && PHP_SAPI === 'cli-server' && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)) {
+        $localFile = __DIR__ . '/../config/local-preview.php';
+        if (is_file($localFile)) {
+            $local = require $localFile;
+            if (is_array($local)) { $configured = $local['SFM_ADMIN_ENTRY_HASH'] ?? null; }
+        }
+    }
     if ($configured === null || $configured === '') {
         // Keep this computer's loopback-only PHP preview usable without deployment secrets.
         if (PHP_SAPI === 'cli-server' && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)) { return null; }
