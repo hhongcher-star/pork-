@@ -49,12 +49,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$stmt->fetch()) { throw new DomainException('该商品已不存在。'); }
                 $sql = 'UPDATE products SET name_zh = ?, description = ?, price_per_kg = ?, category_id = ?, active = ?';
                 $params = [$form['name'], $form['description'], $form['price'], $form['category_id'], $form['active']];
-                if ($newImage !== null) { $sql .= ', image_path = ?'; $params[] = 'upload:' . $newImage; }
+                if ($newImage !== null) { $sql .= ', image_path = ?'; $params[] = $newImage; }
                 $sql .= ' WHERE id = ?'; $params[] = $id;
                 $db->prepare($sql)->execute($params);
             } else {
                 $stmt = $db->prepare('INSERT INTO products (name_zh, description, price_per_kg, category_id, active, image_path) VALUES (?, ?, ?, ?, ?, ?)');
-                $stmt->execute([$form['name'], $form['description'], $form['price'], $form['category_id'], $form['active'], $newImage !== null ? 'upload:' . $newImage : 'product-placeholder.svg']);
+                $stmt->execute([$form['name'], $form['description'], $form['price'], $form['category_id'], $form['active'], $newImage ?? 'product-placeholder.svg']);
                 $id = $db->lastInsertId();
             }
             $db->prepare('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)')->execute(['product_dishes_' . $id, $form['dishes']]);
@@ -64,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (Throwable $exception) {
             if ($db->inTransaction()) { $db->rollBack(); }
             if ($newImage !== null) {
-                try { @unlink(product_upload_directory() . DIRECTORY_SEPARATOR . $newImage); }
+                try { discard_new_product_image($newImage); }
                 catch (Throwable $ignored) { error_log('Could not remove incomplete product upload.'); }
             }
             $error = $exception instanceof DomainException ? $exception->getMessage() : '保存失败，请检查图片存储配置后重试。';

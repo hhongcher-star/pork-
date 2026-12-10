@@ -8,6 +8,7 @@ function csrf_token(): string { if (empty($_SESSION['csrf_token'])) { $_SESSION[
 function csrf_valid(?string $token): bool { return is_string($token) && isset($_SESSION['csrf_token']) && hash_equals($_SESSION['csrf_token'], $token); }
 function product_image_url(string $image): string {
     if (preg_match('/^upload:([a-f0-9]{32}\.(?:jpg|png|webp))$/D', $image, $match)) { return url('product-image.php?f=' . rawurlencode($match[1])); }
+    if (preg_match('/^cloudinary:([A-Za-z0-9_-]{1,63}):([a-f0-9]{32}\.(?:jpg|png|webp))$/D', $image, $match)) { return 'https://res.cloudinary.com/' . $match[1] . '/image/upload/southern-fresh-meat/' . $match[2]; }
     $images = [
         'pork-shoulder-photo' => 'https://upload.wikimedia.org/wikipedia/commons/6/6b/Pork_Shoulder%2C_Coppa_Cut_%286853905869%29.jpg',
         'pork-fat-photo' => 'https://upload.wikimedia.org/wikipedia/commons/4/46/Pork_suet_%281%29.jpg',
