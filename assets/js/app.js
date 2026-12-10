@@ -13,6 +13,30 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
+document.addEventListener('DOMContentLoaded', () => {
+  if (!window.matchMedia || !Element.prototype.animate) return;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (reducedMotion.matches) return;
+  const ease = 'cubic-bezier(.22, 1, .36, 1)';
+  document.querySelectorAll('.hero-copy > *, .catalog-hero-inner > div > *, .about-hero-copy > *, .contact-hero-copy > *').forEach((element, index) => {
+    element.animate([{opacity: 0, transform: 'translateY(12px)'}, {opacity: 1, transform: 'translateY(0)'}], {duration: 520, delay: Math.min(index * 65, 260), easing: ease, fill: 'backwards'});
+  });
+  if (!('IntersectionObserver' in window)) return;
+  const targets = document.querySelectorAll('.benefit, .section-heading, .category-card, .product-card, .factory-content, .about-factory-copy, .about-advantage, .about-gallery-heading, .about-gallery a, .contact-intro, .contact-method, .contact-message');
+  const observer = new IntersectionObserver(entries => {
+    if (reducedMotion.matches) { observer.disconnect(); return; }
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      const element = entry.target;
+      observer.unobserve(element);
+      const siblings = element.parentElement ? Array.from(element.parentElement.children) : [];
+      const stagger = Math.min(Math.max(0, siblings.indexOf(element)) % 4 * 35, 105);
+      element.animate([{opacity: 0, transform: 'translateY(14px)'}, {opacity: 1, transform: 'translateY(0)'}], {duration: 480, delay: stagger, easing: ease, fill: 'backwards'});
+    });
+  }, {threshold: 0.08});
+  targets.forEach(element => observer.observe(element));
+});
+
 function initialiseWeightControls(root = document) {
   root.querySelectorAll('.product-cart-form, .cart-quantity').forEach(form => {
     if (form.dataset.weightReady === 'true') return;

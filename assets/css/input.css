@@ -461,3 +461,23 @@ html{scroll-padding-top:var(--site-header-height)}
 .purchase-dish-media.is-empty{display:grid;place-items:center;color:#a78e80;font-size:10px}
 .purchase-dish-row strong{min-width:0;padding:8px 14px 8px 0;color:#4a3029;font-size:14px;font-weight:750;line-height:1.5;overflow-wrap:anywhere;word-break:normal}
 @media(max-width:360px){.purchase-dish-row{grid-template-columns:76px minmax(0,1fr);gap:11px}.purchase-dish-media{width:76px;height:66px}.purchase-dish-row strong{font-size:13px}}
+
+/* Gentle storefront motion; content stays visible without JavaScript. */
+@keyframes purchase-sheet-enter{from{opacity:0;transform:translateY(14px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes purchase-backdrop-enter{from{background-color:transparent}to{background-color:rgba(40,20,18,.58)}}
+@keyframes mobile-menu-enter{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference){
+ .purchase-dialog[open] .purchase-panel{animation:purchase-sheet-enter .28s cubic-bezier(.22,1,.36,1) both}
+ .purchase-dialog[open]::backdrop{animation:purchase-backdrop-enter .24s ease-out both}
+ .product-select-button:not([hidden]),.product-cart-button,.cart-checkout-link{transition:background .2s,box-shadow .2s,transform .2s}
+ .product-select-button:not([hidden]):active,.product-cart-button:active,.cart-checkout-link:active{transform:scale(.98)}
+ .purchase-gallery-thumbnails button{transition:border-color .2s,transform .2s}
+ .purchase-gallery-thumbnails button:active{transform:scale(.94)}
+}
+@media(max-width:767px) and (prefers-reduced-motion:no-preference){.main-nav.is-open{transform-origin:top;animation:mobile-menu-enter .2s ease-out both}}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ .product-select-button:not([hidden]):hover,.product-cart-button:hover,.cart-checkout-link:hover{box-shadow:0 5px 14px #68101126;transform:translateY(-1px)}
+ .text-link svg,.catalog-hero-link svg,.contact-products-link svg{transition:transform .2s ease}
+ .text-link:hover svg,.catalog-hero-link:hover svg,.contact-products-link:hover svg{transform:translateX(3px)}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.purchase-dialog[open] .purchase-panel,.purchase-dialog[open]::backdrop,.main-nav.is-open{animation:none!important}.product-card,.category-card,.product-photo img,.category-image img{transition:none!important}}
