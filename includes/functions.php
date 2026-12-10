@@ -16,6 +16,18 @@ function product_image_url(string $image): string {
     ];
     return $images[$image] ?? url('assets/images/products/' . $image);
 }
+/** Existing products keep their original cover when no gallery exists yet. */
+function product_image_gallery(?string $cover, $encoded): array {
+    $images = [];
+    if (is_string($cover) && $cover !== '' && $cover !== 'product-placeholder.svg') { $images[] = $cover; }
+    $saved = is_string($encoded) ? json_decode($encoded, true) : null;
+    if (is_array($saved) && array_is_list($saved)) {
+        foreach ($saved as $image) {
+            if (is_string($image) && $image !== '' && $image !== 'product-placeholder.svg' && strlen($image) <= 255 && !in_array($image, $images, true)) { $images[] = $image; }
+        }
+    }
+    return $images;
+}
 function categories(): array {
     $groups = product_groups();
     $categories = [];
@@ -45,7 +57,7 @@ function default_product_dishes(?string $slug): string {
 
 /** Prices are read from the database for every request, never from the client. */
 function product_catalog(bool $includeInactive = false): array {
-    $sql = "SELECT p.id AS db_id, p.category_id, COALESCE(p.slug, CONCAT('p-', p.id)) AS code, c.slug AS category, p.name_zh, p.description, p.image_path, p.price_per_kg, p.active, dishes.setting_value AS dishes FROM products p JOIN categories c ON c.id = p.category_id LEFT JOIN settings dishes ON dishes.setting_key = CONCAT('product_dishes_', p.id)";
+    $sql = "SELECT p.id AS db_id, p.category_id, COALESCE(p.slug, CONCAT('p-', p.id)) AS code, c.slug AS category, p.name_zh, p.description, p.image_path, p.price_per_kg, p.active, dishes.setting_value AS dishes, gallery.setting_value AS gallery FROM products p JOIN categories c ON c.id = p.category_id LEFT JOIN settings dishes ON dishes.setting_key = CONCAT('product_dishes_', p.id) LEFT JOIN settings gallery ON gallery.setting_key = CONCAT('product_gallery_', p.id)";
     if (!$includeInactive) { $sql .= ' WHERE p.active = 1 AND p.price_per_kg IS NOT NULL'; }
     $sql .= ' ORDER BY p.id';
     $rows = database()->query($sql)->fetchAll();
@@ -53,7 +65,7 @@ function product_catalog(bool $includeInactive = false): array {
         'id' => $p['code'], 'db_id' => (int)$p['db_id'], 'category_id' => (int)$p['category_id'], 'category' => $p['category'],
         'price_sen' => $p['price_per_kg'] === null ? null : (int)round((float)$p['price_per_kg'] * 100),
         'name' => $p['name_zh'], 'subtitle' => $p['description'] ?? '', 'dishes' => $p['dishes'] ?? default_product_dishes($p['code']),
-        'image' => $p['image_path'] ?: 'product-placeholder.svg', 'active' => (bool)$p['active'],
+        'image' => $p['image_path'] ?: 'product-placeholder.svg', 'images' => product_image_gallery($p['image_path'], $p['gallery']), 'active' => (bool)$p['active'],
     ], $rows);
 }
 function product_groups(): array {

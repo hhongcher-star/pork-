@@ -18,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $db->prepare('DELETE FROM products WHERE id = ?');
         $stmt->execute([$id]);
         if ($stmt->rowCount() !== 1) { throw new DomainException('该商品已不存在，请返回商品列表。'); }
-        $db->prepare('DELETE FROM settings WHERE setting_key = ?')->execute(['product_dishes_' . $id]);
+        $db->prepare('DELETE FROM settings WHERE setting_key IN (?, ?)')->execute(['product_dishes_' . $id, 'product_gallery_' . $id]);
         $db->commit();
         $_SESSION['admin_flash'] = '商品已删除，历史订单记录保留。';
         header('Location: ' . url('admin/products.php'), true, 303); exit;

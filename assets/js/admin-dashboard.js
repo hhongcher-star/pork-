@@ -211,5 +211,8 @@ document.querySelectorAll('[data-settings-form]').forEach(form => {
 document.querySelectorAll('[data-image-picker]').forEach(picker => {
   const input = picker.querySelector('input[type="file"]');
   const name = picker.querySelector('[data-image-name]');
-  input?.addEventListener('change', () => { name.textContent = input.files?.[0]?.name || '尚未选择照片'; });
+  input?.addEventListener('change', () => {
+    const files = Array.from(input.files || []);
+    name.textContent = files.length > 1 ? '已选择 ' + files.length + ' 张照片' : (files[0]?.name || '尚未选择照片');
+  });
 });

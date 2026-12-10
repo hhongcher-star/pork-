@@ -306,6 +306,10 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!dialog || !cards.length || typeof dialog.showModal !== 'function') return;
   const slot = dialog.querySelector('.purchase-form-slot');
   const image = dialog.querySelector('.purchase-image');
+  const thumbnails = dialog.querySelector('.purchase-gallery-thumbnails');
+  const previous = dialog.querySelector('.purchase-gallery-prev');
+  const next = dialog.querySelector('.purchase-gallery-next');
+  const count = dialog.querySelector('.purchase-gallery-count');
   const title = dialog.querySelector('#purchase-title');
   const description = dialog.querySelector('#purchase-description');
   const price = dialog.querySelector('.purchase-price');
@@ -316,6 +320,21 @@ document.addEventListener('DOMContentLoaded', () => {
   let originalParent = null;
   let originalNext = null;
   let opener = null;
+  let gallery = [];
+  let galleryIndex = 0;
+  const showImage = index => {
+    if (!gallery.length) return;
+    galleryIndex = (index + gallery.length) % gallery.length;
+    image.src = gallery[galleryIndex];
+    image.alt = title.textContent + '照片 ' + (galleryIndex + 1);
+    count.textContent = (galleryIndex + 1) + ' / ' + gallery.length;
+    thumbnails.querySelectorAll('button').forEach((button, i) => {
+      button.classList.toggle('is-active', i === galleryIndex);
+      button.setAttribute('aria-pressed', String(i === galleryIndex));
+    });
+  };
+  previous.addEventListener('click', () => showImage(galleryIndex - 1));
+  next.addEventListener('click', () => showImage(galleryIndex + 1));
   document.documentElement.classList.add('purchase-enhanced');
   cards.forEach(card => { const button = card.querySelector('.product-select-button'); if (button) button.hidden = false; });
   document.addEventListener('click', event => {
@@ -339,8 +358,26 @@ document.addEventListener('DOMContentLoaded', () => {
     const cardPrice = card.querySelector('.product-unit-price');
     price.replaceChildren();
     if (cardPrice) price.appendChild(cardPrice.cloneNode(true));
-    image.src = cardImage.currentSrc || cardImage.src;
-    image.alt = title.textContent + '图片';
+    try { gallery = JSON.parse(card.dataset.productImages || '[]'); } catch (_) { gallery = []; }
+    if (!Array.isArray(gallery)) gallery = [];
+    gallery = gallery.filter(src => typeof src === 'string' && src !== '');
+    if (!gallery.length) gallery = [cardImage.currentSrc || cardImage.src];
+    thumbnails.replaceChildren();
+    const hasMultiple = gallery.length > 1;
+    previous.hidden = next.hidden = count.hidden = !hasMultiple;
+    thumbnails.hidden = !hasMultiple;
+    if (hasMultiple) gallery.forEach((src, index) => {
+      const button = document.createElement('button');
+      const thumb = document.createElement('img');
+      button.type = 'button';
+      button.setAttribute('aria-label', '查看第 ' + (index + 1) + ' 张照片');
+      thumb.src = src;
+      thumb.alt = '';
+      button.appendChild(thumb);
+      button.addEventListener('click', () => showImage(index));
+      thumbnails.appendChild(button);
+    });
+    showImage(0);
     slot.appendChild(form);
     dialog.showModal();
     document.body.classList.add('purchase-dialog-open');
@@ -353,6 +390,8 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.classList.remove('purchase-dialog-open');
     if (activeForm && originalParent) originalParent.insertBefore(activeForm, originalNext);
     image.removeAttribute('src');
+    thumbnails.replaceChildren();
+    gallery = [];
     if (opener?.isConnected) opener.focus({preventScroll: true});
     activeForm = originalParent = originalNext = opener = null;
   });
