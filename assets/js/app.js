@@ -174,7 +174,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   const flyToCart = form => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const image = form.closest('.product-card')?.querySelector('.product-photo img');
+    const image = form.closest('.product-card')?.querySelector('.product-photo img') || document.querySelector('.purchase-dialog[open] .purchase-image');
     const destination = document.querySelector('.cart-float') || document.querySelector('.cart-nav-link');
     if (!image || !destination || !image.animate) return;
     const imgRect = image.getBoundingClientRect();
@@ -208,6 +208,7 @@ document.addEventListener('DOMContentLoaded', () => {
       try { flyToCart(form); } catch (_) { /* Cart was saved even if the animation is unavailable. */ }
       updateCount(result.count);
       showNotice(form.dataset.productName + ' 已加入购物车');
+      form.dispatchEvent(new CustomEvent('product:added', {bubbles: true}));
     } catch (error) {
       showNotice(error instanceof Error ? error.message : '网络异常，请重试。', true);
     } finally { button.disabled = false; }
@@ -296,5 +297,63 @@ document.addEventListener('DOMContentLoaded', () => {
     image.removeAttribute('src');
     if (opener && opener.isConnected) opener.focus({preventScroll: true});
     opener = null;
+  });
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  const dialog = document.querySelector('.purchase-dialog');
+  const cards = document.querySelectorAll('.product-card');
+  if (!dialog || !cards.length || typeof dialog.showModal !== 'function') return;
+  const slot = dialog.querySelector('.purchase-form-slot');
+  const image = dialog.querySelector('.purchase-image');
+  const title = dialog.querySelector('#purchase-title');
+  const description = dialog.querySelector('#purchase-description');
+  const price = dialog.querySelector('.purchase-price');
+  const dishesSection = dialog.querySelector('.purchase-dishes');
+  const dishesList = dialog.querySelector('.purchase-dishes-list');
+  const close = dialog.querySelector('.purchase-close');
+  let activeForm = null;
+  let originalParent = null;
+  let originalNext = null;
+  let opener = null;
+  document.documentElement.classList.add('purchase-enhanced');
+  cards.forEach(card => { const button = card.querySelector('.product-select-button'); if (button) button.hidden = false; });
+  document.addEventListener('click', event => {
+    const trigger = event.target.closest('[data-open-purchase]');
+    if (!trigger) return;
+    const card = trigger.closest('.product-card');
+    const form = card?.querySelector('.product-cart-form');
+    const cardImage = card?.querySelector('.product-photo img');
+    if (!form || !cardImage || dialog.open) return;
+    event.preventDefault();
+    opener = trigger;
+    activeForm = form;
+    originalParent = form.parentNode;
+    originalNext = form.nextSibling;
+    title.textContent = card.querySelector('.product-info h3')?.textContent || '商品';
+    description.textContent = card.querySelector('.product-info p')?.textContent || '';
+    const dishes = (card.dataset.productDishes || '').split(/[，、,\n]+/).map(item => item.trim()).filter(Boolean);
+    dishesList.replaceChildren();
+    dishes.forEach(name => { const tag = document.createElement('span'); tag.textContent = name; dishesList.appendChild(tag); });
+    dishesSection.hidden = dishes.length === 0;
+    const cardPrice = card.querySelector('.product-unit-price');
+    price.replaceChildren();
+    if (cardPrice) price.appendChild(cardPrice.cloneNode(true));
+    image.src = cardImage.currentSrc || cardImage.src;
+    image.alt = title.textContent + '图片';
+    slot.appendChild(form);
+    dialog.showModal();
+    document.body.classList.add('purchase-dialog-open');
+    close.focus();
+  });
+  close.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+  dialog.addEventListener('product:added', event => { if (event.target === activeForm && dialog.open) dialog.close(); });
+  dialog.addEventListener('close', () => {
+    document.body.classList.remove('purchase-dialog-open');
+    if (activeForm && originalParent) originalParent.insertBefore(activeForm, originalNext);
+    image.removeAttribute('src');
+    if (opener?.isConnected) opener.focus({preventScroll: true});
+    activeForm = originalParent = originalNext = opener = null;
   });
 });

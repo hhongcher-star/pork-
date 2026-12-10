@@ -335,3 +335,52 @@ html{scroll-padding-top:var(--site-header-height)}
 .checkout-form select,.catalog-sort select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238b6259' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:15px;padding-right:36px}.checkout-form select:focus-visible,.catalog-sort select:focus-visible{outline:2px solid #bd8d85;outline-offset:1px}.checkout-form input[type=date]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.7}
 
 @media(max-width:767px){.catalog-mobile-filter .catalog-filter{border-radius:0}.catalog-mobile-sort{display:flex;gap:6px;padding:10px;border:1px solid #e9dfd8;border-top:0;border-radius:0 0 4px 4px;background:#fff}.catalog-mobile-sort select{min-width:0;flex:1}.catalog-mobile-sort button{flex:none}}
+/* Product purchase sheet */
+.purchase-enhanced .product-card .product-cart-form{display:none}
+.product-select-button:not([hidden]){display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin-top:16px;padding:10px 14px;border:1px solid #8b1515;border-radius:5px;background:#8b1515;color:#fff;font-size:13px;font-weight:700;cursor:pointer;transition:background .2s}
+.product-select-button:not([hidden]):hover{background:#6f1010}
+.product-select-button svg{width:16px;height:16px;flex:none}
+.product-select-button svg:last-child{margin-left:auto}
+.purchase-dialog{position:fixed;inset:0;width:min(520px,calc(100% - 32px));max-width:none;max-height:min(760px,calc(100% - 32px));margin:auto;padding:0;border:0;border-radius:18px;background:#fff;color:#2b211e;box-shadow:0 24px 80px #270a0b55;overflow:auto;overscroll-behavior:contain}
+.purchase-dialog::backdrop{background:rgba(40,20,18,.58)}
+.purchase-dialog-open{overflow:hidden}
+.purchase-panel{padding:24px 28px 26px}
+.purchase-topline{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.purchase-brand{display:flex;align-items:center;gap:8px;color:#7b1118;font-size:12px;font-weight:800;letter-spacing:.03em}
+.purchase-brand img{width:30px;height:25px;object-fit:contain;filter:brightness(0) saturate(100%) invert(13%) sepia(55%) saturate(3000%) hue-rotate(335deg) brightness(85%)}
+.purchase-close{display:grid;place-items:center;flex:none;width:38px;height:38px;border:1px solid #eee2dc;border-radius:50%;background:#faf6f4;color:#665450;font-size:25px;line-height:1;cursor:pointer}
+.purchase-close:hover{background:#f3e9e5;color:#8b1515}
+.purchase-heading{margin:20px 0 22px}
+.purchase-heading>span{color:#a43e3e;font-size:10px;font-weight:800;letter-spacing:.16em}
+.purchase-heading h2{margin:6px 0;color:#2b211e;font-size:23px;font-weight:800;line-height:1.3}
+.purchase-heading p{margin:0;color:#988880;font-size:12px;line-height:1.6}
+.purchase-product{display:flex;align-items:center;gap:17px;padding:16px;background:#faf7f5;border:1px solid #f0e7e1;border-radius:10px}
+.purchase-image{width:104px;height:104px;flex:none;object-fit:cover;border-radius:7px;background:#f0e8e3}
+.purchase-product-info{min-width:0;flex:1;overflow-wrap:anywhere}
+.purchase-product-info h3{margin:0 0 6px;color:#29211e;font-size:18px;font-weight:800;line-height:1.4}
+.purchase-product-info p{margin:0;color:#988880;font-size:12px;line-height:1.6}
+.purchase-price .product-unit-price{border:0;padding:0;margin:9px 0 0}
+.purchase-price .product-unit-price strong{font-size:19px}
+.purchase-price .product-unit-price small{margin-top:3px}
+.purchase-form-slot .product-cart-form{margin-top:22px}
+.purchase-form-slot .product-quantity{display:flex;flex-direction:row;align-items:center;gap:12px;font-size:14px;font-weight:700;color:#40332e}
+.purchase-form-slot .product-quantity>.weight-stepper{align-self:auto;width:190px;max-width:65%}
+.purchase-form-slot .product-quantity .weight-stepper input{flex:1;min-width:0;height:42px;font-size:15px;font-weight:700}
+.purchase-form-slot .product-quantity .weight-stepper button{flex:0 0 42px;height:42px;font-size:20px}
+.purchase-form-slot .weight-grams{text-align:right;margin:7px 0 0;color:#a38e84;font-size:11px}
+.purchase-form-slot .product-subtotal{margin-top:20px;padding-top:17px;border-top:1px solid #efe7e2;font-size:13px}
+.purchase-form-slot .product-subtotal output{font-size:19px;color:#8b1515}
+.purchase-form-slot .product-cart-button{min-height:52px;margin-top:18px;border-radius:7px;font-size:15px}
+.purchase-footnote{display:flex;align-items:center;justify-content:center;gap:6px;margin:17px 0 0;color:#ab9a91;font-size:11px}
+.purchase-footnote svg{width:14px;height:14px;color:#a76a5d}
+@media(max-width:600px){.purchase-dialog{inset:auto 0 0;width:100%;max-height:calc(100% - 32px);margin:0;border-radius:20px 20px 0 0}.purchase-panel{padding:20px 20px calc(24px + env(safe-area-inset-bottom))}.purchase-heading{margin:14px 0 17px}.purchase-heading h2{font-size:21px}.purchase-image{width:88px;height:88px}.purchase-product{gap:13px;padding:12px}.purchase-product-info h3{font-size:16px}.purchase-form-slot .product-cart-form{margin-top:19px}}
+@media(max-width:340px){.purchase-panel{padding-left:15px;padding-right:15px}.purchase-image{width:72px;height:72px}.purchase-product{gap:10px}.purchase-form-slot .product-quantity>.weight-stepper{width:165px}}
+
+/* Suggested dishes in the product purchase sheet. */
+.purchase-dishes:not([hidden]){display:block;margin-top:18px;padding:15px 16px;border:1px solid #f0e4de;border-radius:9px;background:#fdf9f6}
+.purchase-dishes-heading{display:flex;align-items:center;gap:10px}
+.purchase-dishes-icon{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:9px;background:#f7e9e5;color:#9a282a;font-size:15px}
+.purchase-dishes-heading h3{margin:0;color:#4a302b;font-size:13px;font-weight:800;line-height:1.3}
+.purchase-dishes-heading p{margin:3px 0 0;color:#a28e84;font-size:10px;line-height:1.4}
+.purchase-dishes-list{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
+.purchase-dishes-list span{max-width:100%;padding:5px 10px;border:1px solid #efdcd4;border-radius:5px;background:#fff;color:#8b3731;font-size:12px;line-height:1.5;overflow-wrap:anywhere}

@@ -26,16 +26,32 @@ function categories(): array {
     }
     return array_values($categories);
 }
+/** Suggestions for the original catalogue; shop owners can override these. */
+function default_product_dishes(?string $slug): string {
+    $suggestions = [
+        'hind-leg' => '家常炒肉、卤肉、炖肉',
+        'shoulder' => '叉烧、煎肉、烤肉',
+        'sliced-pork' => '火锅、姜葱炒肉、肉片汤',
+        'trimmings' => '肉酱、肉饼、炒肉',
+        'pork-fat' => '熬猪油、猪油渣、拌饭',
+        'minced-pork' => '肉丸、肉饼、肉碎豆腐',
+        'pork-bones' => '玉米骨汤、莲藕骨汤、药材汤',
+        'chicken-breast' => '香煎鸡胸、鸡肉沙拉、鸡肉炒菜',
+        'frozen-food' => '火锅配料、汤面配料',
+    ];
+    return $suggestions[$slug ?? ''] ?? '';
+}
+
 /** Prices are read from the database for every request, never from the client. */
 function product_catalog(bool $includeInactive = false): array {
-    $sql = "SELECT p.id AS db_id, p.category_id, COALESCE(p.slug, CONCAT('p-', p.id)) AS code, c.slug AS category, p.name_zh, p.description, p.image_path, p.price_per_kg, p.active FROM products p JOIN categories c ON c.id = p.category_id";
+    $sql = "SELECT p.id AS db_id, p.category_id, COALESCE(p.slug, CONCAT('p-', p.id)) AS code, c.slug AS category, p.name_zh, p.description, p.image_path, p.price_per_kg, p.active, dishes.setting_value AS dishes FROM products p JOIN categories c ON c.id = p.category_id LEFT JOIN settings dishes ON dishes.setting_key = CONCAT('product_dishes_', p.id)";
     if (!$includeInactive) { $sql .= ' WHERE p.active = 1 AND p.price_per_kg IS NOT NULL'; }
     $sql .= ' ORDER BY p.id';
     $rows = database()->query($sql)->fetchAll();
     return array_map(static fn(array $p): array => [
         'id' => $p['code'], 'db_id' => (int)$p['db_id'], 'category_id' => (int)$p['category_id'], 'category' => $p['category'],
         'price_sen' => $p['price_per_kg'] === null ? null : (int)round((float)$p['price_per_kg'] * 100),
-        'name' => $p['name_zh'], 'subtitle' => $p['description'] ?? '',
+        'name' => $p['name_zh'], 'subtitle' => $p['description'] ?? '', 'dishes' => $p['dishes'] ?? default_product_dishes($p['code']),
         'image' => $p['image_path'] ?: 'product-placeholder.svg', 'active' => (bool)$p['active'],
     ], $rows);
 }

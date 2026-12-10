@@ -14,12 +14,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $token = $_POST['csrf_token'] ?? null;
     if (!is_string($token) || !csrf_valid($token)) { http_response_code(403); exit('请求已过期，请刷新页面后重试。'); }
     try {
+        $db->beginTransaction();
         $stmt = $db->prepare('DELETE FROM products WHERE id = ?');
         $stmt->execute([$id]);
         if ($stmt->rowCount() !== 1) { throw new DomainException('该商品已不存在，请返回商品列表。'); }
+        $db->prepare('DELETE FROM settings WHERE setting_key = ?')->execute(['product_dishes_' . $id]);
+        $db->commit();
         $_SESSION['admin_flash'] = '商品已删除，历史订单记录保留。';
         header('Location: ' . url('admin/products.php'), true, 303); exit;
     } catch (Throwable $exception) {
+        if ($db->inTransaction()) { $db->rollBack(); }
         $error = $exception instanceof DomainException ? $exception->getMessage() : '暂时无法删除商品，请稍后重试。';
         if (!$exception instanceof DomainException) { error_log('Product deletion failed: ' . $exception->getMessage()); }
     }

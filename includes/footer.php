@@ -14,4 +14,4 @@
   </div>
   <div class="container footer-bottom"><span>© <?= date('Y') ?> 南马鲜肉批发. All rights reserved.</span><span class="icon-credit">Photo: <a href="https://commons.wikimedia.org/wiki/File:Pork_Shoulder,_Coppa_Cut_(6853905869).jpg" target="_blank" rel="noopener noreferrer">Ryan Snyder</a> / <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener noreferrer">CC BY 2.0</a> · Pig icon: <a href="https://game-icons.net/1x1/skoll/pig.html" target="_blank" rel="noopener noreferrer">Skoll / Game-icons.net</a>, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a></span></div>
 </footer>
-<?php include __DIR__ . '/../components/product-preview.php'; if (empty($hideFloatingCart)) { include __DIR__ . '/../components/cart-button.php'; } ?></body></html>
+<?php include __DIR__ . '/../components/product-preview.php'; include __DIR__ . '/../components/product-purchase.php'; if (empty($hideFloatingCart)) { include __DIR__ . '/../components/cart-button.php'; } ?></body></html>
