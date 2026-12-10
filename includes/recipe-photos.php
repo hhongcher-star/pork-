@@ -46,7 +46,7 @@ function recipe_web_photo(string $name): ?array {
         'CC BY-SA 4.0' => 'https://creativecommons.org/licenses/by-sa/4.0/',
     ];
     return [
-        'image' => 'https://upload.wikimedia.org/wikipedia/commons/thumb/' . $hash[0] . '/' . substr($hash, 0, 2) . '/' . $encoded . '/400px-' . $encoded,
+        'image' => 'https://upload.wikimedia.org/wikipedia/commons/' . $hash[0] . '/' . substr($hash, 0, 2) . '/' . $encoded,
         'author' => $author,
         'source' => 'https://commons.wikimedia.org/wiki/File:' . $encoded,
         'license' => $license,
