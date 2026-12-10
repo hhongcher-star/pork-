@@ -384,9 +384,11 @@ document.addEventListener('DOMContentLoaded', () => {
     dishes.forEach(dish => {
       const row = document.createElement('div');
       const media = document.createElement('div');
+      const details = document.createElement('div');
       const name = document.createElement('strong');
       row.className = 'purchase-dish-row';
       media.className = 'purchase-dish-media';
+      details.className = 'purchase-dish-details';
       const showPlaceholder = () => { media.textContent = '暂无照片'; media.classList.add('is-empty'); };
       if (typeof dish.image === 'string' && dish.image) {
         const photo = document.createElement('img');
@@ -397,7 +399,19 @@ document.addEventListener('DOMContentLoaded', () => {
         media.appendChild(photo);
       } else { showPlaceholder(); }
       name.textContent = dish.name;
-      row.append(media, name);
+      details.appendChild(name);
+      const credit = dish.credit;
+      if (credit && typeof credit.author === 'string' && typeof credit.source === 'string' && /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/.test(credit.source) && typeof credit.license_url === 'string' && /^https:\/\/creativecommons\.org\//.test(credit.license_url)) {
+        const attribution = document.createElement('small');
+        const source = document.createElement('a');
+        const license = document.createElement('a');
+        attribution.className = 'purchase-dish-credit';
+        source.href = credit.source; source.target = '_blank'; source.rel = 'noopener noreferrer'; source.textContent = credit.author;
+        license.href = credit.license_url; license.target = '_blank'; license.rel = 'noopener noreferrer'; license.textContent = credit.license || '许可';
+        attribution.append('示意图：', source, ' · ', license, ' · 裁切展示');
+        details.appendChild(attribution);
+      }
+      row.append(media, details);
       dishesList.appendChild(row);
     });
     dishesSection.hidden = dishes.length === 0;

@@ -58,7 +58,8 @@ function shipping_rules(?PDO $db = null, bool $lock = false): array {
     return normalize_shipping_rules($rules);
 }
 function shipping_calculate(int $subtotal, array $rules, string $region): array {
-    if (!in_array($region, ['west','east'], true)) { throw new DomainException('请选择配送地区。'); }
+    if ($rules['regions_enabled'] && !in_array($region, ['west','east'], true)) { throw new DomainException('请选择配送地区。'); }
+    if (!$rules['regions_enabled'] && !in_array($region, ['', 'west', 'east'], true)) { throw new DomainException('配送地区无效。'); }
     $base = $rules['regions_enabled'] ? $rules[$region . '_fee_sen'] : $rules['fee_sen'];
     $selected = null;
     if ($rules['discounts_enabled']) {

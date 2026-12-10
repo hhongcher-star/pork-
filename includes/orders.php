@@ -38,7 +38,7 @@ function submit_guest_order(string $name, string $phone, string $address, ?strin
         $amounts = shipping_calculate($subtotal, $rules, $region);
         if ($amounts['total_sen'] > 999999999999) { throw new DomainException('订单金额超出上限，请调整数量。'); }
         $stmt = $db->prepare("INSERT INTO orders (customer_name, phone, delivery_address, delivery_date, status, payment_method, delivery_region, shipping_base_fee, shipping_discount, shipping_fee, gift_description, total) VALUES (?, ?, ?, ?, 'pending', 'to_confirm', ?, ?, ?, ?, ?, ?)");
-        $stmt->execute([$name, $phone, $address, $date, $region, number_format($amounts['base_sen'] / 100, 2, '.', ''), number_format($amounts['discount_sen'] / 100, 2, '.', ''), number_format($amounts['shipping_sen'] / 100, 2, '.', ''), $amounts['gift'], number_format($amounts['total_sen'] / 100, 2, '.', '')]);
+        $stmt->execute([$name, $phone, $address, $date, $region === '' ? null : $region, number_format($amounts['base_sen'] / 100, 2, '.', ''), number_format($amounts['discount_sen'] / 100, 2, '.', ''), number_format($amounts['shipping_sen'] / 100, 2, '.', ''), $amounts['gift'], number_format($amounts['total_sen'] / 100, 2, '.', '')]);
         $id = (int)$db->lastInsertId();
         $insert = $db->prepare('INSERT INTO order_items (order_id, product_id, product_name, quantity_kg, unit_price) VALUES (?, ?, ?, ?, ?)');
         foreach ($items as $item) {

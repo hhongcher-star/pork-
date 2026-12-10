@@ -3,15 +3,17 @@ declare(strict_types=1);
 require_once __DIR__ . '/includes/orders.php';
 $error = '';
 $form = ['name'=>'', 'phone'=>'', 'address'=>'', 'date'=>'', 'region'=>''];
+$rules = shipping_rules();
 $todayIso = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kuala_Lumpur')))->format('Y-m-d');
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     foreach ($form as $key => $unused) { $form[$key] = is_string($_POST[$key] ?? null) ? trim($_POST[$key]) : ''; }
+    if (!$rules['regions_enabled']) { $form['region'] = ''; }
     $token = $_POST['csrf_token'] ?? null;
     $action = is_string($_POST['checkout_action'] ?? null) ? $_POST['checkout_action'] : 'submit';
     $dateValue = $form['date'] !== '' ? DateTimeImmutable::createFromFormat('!Y-m-d', $form['date']) : null;
     if (!is_string($token) || !csrf_valid($token)) { $error = '页面已过期，请刷新后重试。'; }
     elseif (!in_array($action, ['submit','recalculate'], true)) { $error = '请求无效，请重试。'; }
-    elseif (!in_array($form['region'], ['west','east'], true)) { $error = '请选择西马或东马配送地区。'; }
+    elseif ($rules['regions_enabled'] && !in_array($form['region'], ['west','east'], true)) { $error = '请选择西马或东马配送地区。'; }
     elseif ($action === 'recalculate') { /* Recalculate without requiring customer details. */ }
     elseif (!preg_match('/^.{1,160}$/us', $form['name']) || !preg_match('/^[+0-9 ()-]{6,30}$/D', $form['phone']) || strlen(preg_replace('/\D/', '', $form['phone'])) < 6 || !preg_match('/^.{1,1000}$/us', $form['address'])) { $error = '请填写姓名、有效电话号码和配送地址。'; }
     elseif ($form['date'] !== '' && (!$dateValue || $dateValue->format('Y-m-d') !== $form['date'] || $form['date'] < $todayIso)) { $error = '请选择今天或之后的配送日期。'; }
@@ -25,12 +27,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 $items = cart_items();
-$rules = shipping_rules();
 $quote = hash_hmac('sha256', cart_quote($items, $rules, $form['region']), csrf_token());
 $totalTenths = array_sum(array_column($items, 'tenths'));
 $totalSen = 0;
 foreach ($items as $item) { $totalSen += line_total_sen($item['price_sen'], $item['tenths']); }
-$amounts = in_array($form['region'], ['west','east'], true) ? shipping_calculate($totalSen, $rules, $form['region']) : null;
+$amounts = !$rules['regions_enabled'] || in_array($form['region'], ['west','east'], true) ? shipping_calculate($totalSen, $rules, $form['region']) : null;
 $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kuala_Lumpur')))->format('d/m/Y');
 $pageTitle = '结账清单';
 $hideFloatingCart = true;
@@ -65,8 +66,8 @@ require __DIR__ . '/includes/header.php';
           <?php if ($error !== ''): ?><p class="checkout-form-error" role="alert"><?= e($error) ?></p><?php endif; ?>
           <form class="checkout-form" method="post" action="<?= e(url('checkout.php')) ?>">
             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>"><input type="hidden" name="quote" value="<?= e($quote) ?>">
-            <label>配送地区<select name="region" data-shipping-region required><option value="">请选择配送地区</option><option value="west"<?= $form['region'] === 'west' ? ' selected' : '' ?>>西马</option><option value="east"<?= $form['region'] === 'east' ? ' selected' : '' ?>>东马</option></select></label>
-            <button class="checkout-recalculate" type="submit" name="checkout_action" value="recalculate" formnovalidate data-shipping-recalculate hidden>重新计算运费</button><noscript><button class="checkout-recalculate" type="submit" name="checkout_action" value="recalculate" formnovalidate>计算配送运费</button></noscript><span class="checkout-shipping-status" data-shipping-status role="status" aria-live="polite"></span>
+            <?php if ($rules['regions_enabled']): ?><label>配送地区<select name="region" data-shipping-region required><option value="">请选择配送地区</option><option value="west"<?= $form['region'] === 'west' ? ' selected' : '' ?>>西马</option><option value="east"<?= $form['region'] === 'east' ? ' selected' : '' ?>>东马</option></select></label>
+            <button class="checkout-recalculate" type="submit" name="checkout_action" value="recalculate" formnovalidate data-shipping-recalculate hidden>重新计算运费</button><noscript><button class="checkout-recalculate" type="submit" name="checkout_action" value="recalculate" formnovalidate>计算配送运费</button></noscript><span class="checkout-shipping-status" data-shipping-status role="status" aria-live="polite"></span><?php endif; ?>
             <label>联系人姓名<input name="name" value="<?= e($form['name']) ?>" maxlength="160" autocomplete="name" required></label>
             <label>联系电话<input name="phone" type="tel" value="<?= e($form['phone']) ?>" maxlength="30" autocomplete="tel" required></label>
             <label>配送地址<textarea name="address" rows="3" maxlength="1000" autocomplete="street-address" required><?= e($form['address']) ?></textarea></label>
