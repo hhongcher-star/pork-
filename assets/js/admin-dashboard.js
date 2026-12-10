@@ -99,7 +99,47 @@ document.querySelectorAll('[data-select-all]').forEach(selectAll => {
   }));
 });
 document.querySelectorAll('form[data-confirm]').forEach(form => {
-  form.addEventListener('submit', event => { if (!window.confirm(form.dataset.confirm)) event.preventDefault(); });
+  let confirmed = false;
+  form.addEventListener('submit', event => {
+    if (confirmed) { confirmed = false; return; }
+    let dialog = document.createElement('dialog');
+    const supportsDialog = typeof dialog.showModal === 'function';
+    if (!supportsDialog) dialog = document.createElement('div');
+    event.preventDefault();
+    const submitter = event.submitter;
+    dialog.className = 'ui-confirm';
+    if (!supportsDialog) { dialog.setAttribute('role', 'dialog'); dialog.setAttribute('aria-modal', 'true'); }
+    dialog.setAttribute('aria-labelledby', 'ui-confirm-title');
+    let overlay = null;
+    const closeConfirm = () => { if (supportsDialog) dialog.close(); else overlay?.remove(); };
+    const title = document.createElement('h2');
+    title.id = 'ui-confirm-title'; title.textContent = '确认操作';
+    const message = document.createElement('p');
+    message.textContent = form.dataset.confirm || '确定继续吗？';
+    const actions = document.createElement('div'); actions.className = 'ui-confirm-actions';
+    const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'ui-confirm-cancel'; cancel.textContent = '取消';
+    const proceed = document.createElement('button'); proceed.type = 'button'; proceed.className = 'ui-confirm-proceed'; proceed.textContent = '确认';
+    cancel.addEventListener('click', closeConfirm);
+    proceed.addEventListener('click', () => {
+      closeConfirm();
+      if (!form.noValidate && !submitter?.formNoValidate && !form.reportValidity()) return;
+      confirmed = true;
+      if (submitter && submitter.isConnected) form.requestSubmit(submitter); else form.requestSubmit();
+    });
+    actions.append(cancel, proceed); dialog.append(title, message, actions);
+    if (supportsDialog) {
+      document.body.appendChild(dialog);
+      dialog.addEventListener('close', () => dialog.remove());
+      dialog.showModal();
+    } else {
+      overlay = document.createElement('div'); overlay.className = 'ui-confirm-backdrop'; overlay.appendChild(dialog); document.body.appendChild(overlay);
+      dialog.addEventListener('keydown', key => {
+        if (key.key === 'Escape') { key.preventDefault(); closeConfirm(); submitter?.focus(); }
+        if (key.key === 'Tab' && ((key.shiftKey && document.activeElement === cancel) || (!key.shiftKey && document.activeElement === proceed))) { key.preventDefault(); (key.shiftKey ? proceed : cancel).focus(); }
+      });
+    }
+    cancel.focus();
+  });
 });
 
 function initializePromoTier(row) {
@@ -215,4 +255,49 @@ document.querySelectorAll('[data-image-picker]').forEach(picker => {
     const files = Array.from(input.files || []);
     name.textContent = files.length > 1 ? '已选择 ' + files.length + ' 张照片' : (files[0]?.name || '尚未选择照片');
   });
+});
+
+document.querySelectorAll('[data-recipe-editor]').forEach(editor => {
+  const list = editor.querySelector('[data-recipe-list]');
+  const add = editor.querySelector('[data-recipe-add]');
+  const template = editor.querySelector('[data-recipe-template]');
+  if (!list || !add || !template) return;
+  let nextIndex = Number(editor.dataset.nextIndex) || 0;
+  const updateAddButton = () => { add.disabled = list.querySelectorAll('[data-recipe-row]').length >= 12; };
+  add.addEventListener('click', () => {
+    if (add.disabled) return;
+    const fragment = template.content.cloneNode(true);
+    fragment.querySelectorAll('[name]').forEach(element => { element.name = element.name.replace('__INDEX__', String(nextIndex)); });
+    nextIndex++;
+    const nameInput = fragment.querySelector('input[name$="[name]"]');
+    list.appendChild(fragment);
+    updateAddButton();
+    nameInput?.focus();
+  });
+  list.addEventListener('click', event => {
+    const remove = event.target.closest('[data-recipe-remove]');
+    if (!remove) return;
+    const row = remove.closest('[data-recipe-row]');
+    const preview = row?.querySelector('[data-recipe-preview]');
+    if (preview?.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+    row?.remove();
+    updateAddButton();
+  });
+  list.addEventListener('change', event => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || input.type !== 'file') return;
+    const row = input.closest('[data-recipe-row]');
+    const preview = row?.querySelector('[data-recipe-preview]');
+    const filename = row?.querySelector('[data-recipe-filename]');
+    if (!preview || !filename) return;
+    if (preview.dataset.objectUrl) { URL.revokeObjectURL(preview.dataset.objectUrl); delete preview.dataset.objectUrl; }
+    const file = input.files?.[0];
+    filename.textContent = file ? file.name : 'JPG / PNG / WebP，最多 2 MB';
+    const src = file ? URL.createObjectURL(file) : (preview.dataset.originalSrc || '');
+    if (file) preview.dataset.objectUrl = src;
+    preview.replaceChildren();
+    if (src) { const img = document.createElement('img'); img.src = src; img.alt = '料理照片预览'; preview.appendChild(img); }
+    else { const mark = document.createElement('span'); mark.setAttribute('aria-hidden', 'true'); mark.textContent = '✦'; preview.appendChild(mark); }
+  });
+  updateAddButton();
 });

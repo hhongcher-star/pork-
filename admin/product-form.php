@@ -16,6 +16,7 @@ if ($editing) {
 }
 $dishes = '';
 $gallery = [];
+$savedRecipes = false;
 if ($editing) {
     $stmt = $db->prepare('SELECT setting_value FROM settings WHERE setting_key = ?');
     $stmt->execute(['product_dishes_' . $id]);
@@ -23,10 +24,16 @@ if ($editing) {
     $dishes = $savedDishes === false ? default_product_dishes($product['slug']) : (string)$savedDishes;
     $stmt->execute(['product_gallery_' . $id]);
     $gallery = product_image_gallery($product['image_path'], $stmt->fetchColumn());
+    $stmt->execute(['product_recipes_' . $id]);
+    $savedRecipes = $stmt->fetchColumn();
 }
+$recipes = product_recipes($savedRecipes, $dishes);
+$displayRecipes = [];
+foreach ($recipes as $index => $recipe) { $displayRecipes[] = $recipe + ['existing'=>(string)$index]; }
+$recipesVersion = hash('sha256', json_encode($recipes, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 $galleryVersion = hash('sha256', json_encode($gallery, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 $form = [
-    'name'=>$product['name_zh'] ?? '', 'description'=>$product['description'] ?? '', 'dishes'=>$dishes,
+    'name'=>$product['name_zh'] ?? '', 'description'=>$product['description'] ?? '',
     'price'=>$product['price_per_kg'] ?? '', 'category_id'=>(string)($product['category_id'] ?? ''),
     'active'=>(string)($product['active'] ?? '1'),
 ];
@@ -38,14 +45,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$_POST && (int)($_SERVER['CONTENT_
     $token = $_POST['csrf_token'] ?? null;
     if (!is_string($token) || !csrf_valid($token)) { http_response_code(403); exit('请求已过期，请刷新后重试。'); }
     foreach ($form as $key => $unused) { $form[$key] = is_string($_POST[$key] ?? null) ? trim($_POST[$key]) : ''; }
-    if (!preg_match('/^.{1,160}$/us', $form['name']) || !preg_match('/^.{0,500}$/us', $form['description']) || !preg_match('/^.{0,200}$/us', $form['dishes']) ||
+    if (isset($_POST['recipes_present']) && is_array($_POST['recipes'] ?? null)) {
+        $displayRecipes = [];
+        foreach (array_slice($_POST['recipes'], 0, max(12, count($recipes)), true) as $entry) {
+            if (!is_array($entry) || !is_string($entry['name'] ?? null)) { continue; }
+            $existing = is_string($entry['existing'] ?? null) && ctype_digit($entry['existing']) && isset($recipes[(int)$entry['existing']]) ? $entry['existing'] : '';
+            $displayRecipes[] = ['name'=>$entry['name'], 'image'=>$existing === '' ? '' : $recipes[(int)$existing]['image'], 'existing'=>$existing];
+        }
+    }
+    if (!preg_match('/^.{1,160}$/us', $form['name']) || !preg_match('/^.{0,500}$/us', $form['description']) ||
         !preg_match('/^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/D', $form['price']) ||
         !ctype_digit($form['category_id']) || (int)$form['category_id'] < 1 || !in_array($form['active'], ['0','1'], true)) {
-        $error = '请填写商品名称、分类和有效价格；简介最多 500 字，适合料理最多 200 字。';
+        $error = '请填写商品名称、分类和有效价格；简介最多 500 字。';
     } else {
         $newImages = [];
         try {
             if ($editing && (!is_string($_POST['gallery_version'] ?? null) || !hash_equals($galleryVersion, $_POST['gallery_version']))) { throw new DomainException('商品照片已被更新，请刷新页面后重新编辑。'); }
+            if (!isset($_POST['recipes_present']) || ($editing && (!is_string($_POST['recipes_version'] ?? null) || !hash_equals($recipesVersion, $_POST['recipes_version'])))) { throw new DomainException('料理资料已被更新，请刷新页面后重新编辑。'); }
+            $postedRecipes = $_POST['recipes'] ?? [];
+            if (!is_array($postedRecipes) || count($postedRecipes) > max(12, count($recipes))) { throw new DomainException('每个商品最多添加 12 道料理。'); }
+            $updatedRecipes = [];
+            $recipeDisplayRows = [];
+            $recipeUploads = [];
+            $usedRecipes = [];
+            foreach ($postedRecipes as $row => $entry) {
+                if (!is_array($entry) || !is_string($entry['name'] ?? null) || !is_string($entry['existing'] ?? null) || (!is_int($row) && (!is_string($row) || !ctype_digit($row)))) { throw new DomainException('料理资料有误，请刷新后重试。'); }
+                $name = trim($entry['name']);
+                $existing = $entry['existing'];
+                if ($existing !== '' && (!ctype_digit($existing) || !isset($recipes[(int)$existing]) || isset($usedRecipes[(int)$existing]))) { throw new DomainException('料理资料有误，请刷新后重试。'); }
+                if ($existing !== '') { $usedRecipes[(int)$existing] = true; }
+                $file = ['error'=>$_FILES['recipe_images']['error'][$row] ?? UPLOAD_ERR_NO_FILE, 'tmp_name'=>$_FILES['recipe_images']['tmp_name'][$row] ?? null, 'size'=>$_FILES['recipe_images']['size'][$row] ?? null];
+                if ($name === '' && $file['error'] === UPLOAD_ERR_NO_FILE) { continue; }
+                if (!preg_match('/^.{1,200}$/us', $name)) { throw new DomainException('请为每道料理填写名称，最多 200 字。'); }
+                $updatedRecipes[] = ['name'=>$name, 'image'=>$existing === '' ? '' : $recipes[(int)$existing]['image']];
+                $recipeDisplayRows[] = ['name'=>$name, 'image'=>$existing === '' ? '' : $recipes[(int)$existing]['image'], 'existing'=>$existing];
+                $recipeUploads[] = $file;
+            }
+            $displayRecipes = $recipeDisplayRows;
             $remove = $_POST['remove_images'] ?? [];
             if (!is_array($remove)) { throw new DomainException('商品照片选择无效，请刷新后重试。'); }
             $removedIndexes = [];
@@ -75,6 +111,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$_POST && (int)($_SERVER['CONTENT_
                 $saved = save_product_image($file);
                 if ($saved !== null) { $newImages[] = $saved; }
             }
+            foreach ($recipeUploads as $index => $file) {
+                $saved = save_product_image($file);
+                if ($saved !== null) { $newImages[] = $saved; $updatedRecipes[$index]['image'] = $saved; }
+            }
             $updatedGallery = array_merge($kept, $newImages);
             $cover = $updatedGallery[0] ?? 'product-placeholder.svg';
             $db->beginTransaction();
@@ -82,7 +122,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$_POST && (int)($_SERVER['CONTENT_
             $stmt->execute([$form['category_id']]);
             if (!$stmt->fetch()) { throw new DomainException('该分类已不存在，请重新选择。'); }
             if ($editing) {
-                $stmt = $db->prepare('SELECT id, image_path FROM products WHERE id = ? FOR UPDATE');
+                $stmt = $db->prepare('SELECT id, slug, image_path FROM products WHERE id = ? FOR UPDATE');
                 $stmt->execute([$id]);
                 $lockedProduct = $stmt->fetch();
                 if (!$lockedProduct) { throw new DomainException('该商品已不存在。'); }
@@ -91,6 +131,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$_POST && (int)($_SERVER['CONTENT_
                 $lockedGallery = product_image_gallery($lockedProduct['image_path'], $stmt->fetchColumn());
                 $lockedVersion = hash('sha256', json_encode($lockedGallery, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
                 if (!hash_equals($galleryVersion, $lockedVersion)) { throw new DomainException('商品照片已被更新，请刷新页面后重新编辑。'); }
+                $stmt->execute(['product_dishes_' . $id]);
+                $lockedDishes = $stmt->fetchColumn();
+                $stmt->execute(['product_recipes_' . $id]);
+                $lockedRecipes = product_recipes($stmt->fetchColumn(), $lockedDishes === false ? default_product_dishes($lockedProduct['slug']) : (string)$lockedDishes);
+                $lockedRecipesVersion = hash('sha256', json_encode($lockedRecipes, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+                if (!hash_equals($recipesVersion, $lockedRecipesVersion)) { throw new DomainException('料理资料已被更新，请刷新页面后重新编辑。'); }
                 $sql = 'UPDATE products SET name_zh = ?, description = ?, price_per_kg = ?, category_id = ?, active = ?, image_path = ? WHERE id = ?';
                 $params = [$form['name'], $form['description'], $form['price'], $form['category_id'], $form['active'], $cover, $id];
                 $db->prepare($sql)->execute($params);
@@ -99,7 +145,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$_POST && (int)($_SERVER['CONTENT_
                 $stmt->execute([$form['name'], $form['description'], $form['price'], $form['category_id'], $form['active'], $cover]);
                 $id = $db->lastInsertId();
             }
-            $db->prepare('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)')->execute(['product_dishes_' . $id, $form['dishes']]);
+            $db->prepare('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)')->execute(['product_dishes_' . $id, implode('、', array_column($updatedRecipes, 'name'))]);
+            $db->prepare('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)')->execute(['product_recipes_' . $id, json_encode($updatedRecipes, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
             $db->prepare('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)')->execute(['product_gallery_' . $id, json_encode($updatedGallery, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
             $db->commit();
             $_SESSION['admin_flash'] = $editing ? '商品资料已保存，并同步到前台。' : '商品已新增，并同步到前台。';
@@ -125,9 +172,23 @@ require __DIR__ . '/../includes/admin-header.php';
 <form class="panel product-editor" method="post" enctype="multipart/form-data" action="<?= e(url('admin/product-form.php' . ($editing ? '?id=' . rawurlencode($id) : ''))) ?>">
   <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
   <input type="hidden" name="gallery_version" value="<?= e($galleryVersion) ?>">
+  <input type="hidden" name="recipes_version" value="<?= e($recipesVersion) ?>">
+  <input type="hidden" name="recipes_present" value="1">
   <div class="editor-grid"><label class="settings-field">商品名称<input name="name" value="<?= e($form['name']) ?>" maxlength="160" required></label><label class="settings-field">商品分类<select name="category_id" required><option value="">请选择分类</option><?php foreach ($categories as $category): ?><option value="<?= e((string)$category['id']) ?>"<?= $form['category_id'] === (string)$category['id'] ? ' selected' : '' ?>><?= e($category['name_zh']) ?></option><?php endforeach; ?></select></label><label class="settings-field">价格 <span>RM / kg</span><input name="price" type="number" min="0" max="99999999.99" step="0.01" value="<?= e((string)$form['price']) ?>" required></label><label class="settings-field">展示状态<select name="active"><option value="1"<?= $form['active'] === '1' ? ' selected' : '' ?>>展示中</option><option value="0"<?= $form['active'] === '0' ? ' selected' : '' ?>>已下架</option></select></label></div>
   <label class="settings-field">商品简介 <span>选填</span><textarea name="description" rows="3" maxlength="500"><?= e($form['description']) ?></textarea></label>
-  <label class="settings-field">适合料理 <span>选填，不同料理用顿号或逗号分开</span><textarea name="dishes" rows="2" maxlength="200" placeholder="例如：玉米骨汤、莲藕骨汤、药材汤"><?= e($form['dishes']) ?></textarea></label>
+  <section class="recipe-editor" aria-labelledby="recipe-editor-title" data-recipe-editor data-next-index="<?= max(1, count($displayRecipes)) ?>">
+    <div class="recipe-editor-heading"><div><span>COOKING IDEAS</span><h2 id="recipe-editor-title">适合料理</h2><p>为这款商品推荐料理，添加名称和照片后会显示在商品窗口。</p></div></div>
+    <div class="recipe-editor-list" data-recipe-list>
+      <?php if (!$displayRecipes) { $displayRecipes = [['name'=>'', 'image'=>'', 'existing'=>'']]; } ?>
+      <?php foreach ($displayRecipes as $row => $recipe): ?><div class="recipe-editor-row" data-recipe-row>
+        <div class="recipe-editor-image" data-recipe-preview data-original-src="<?= e($recipe['image'] !== '' ? product_image_url($recipe['image']) : '') ?>"><?php if ($recipe['image'] !== ''): ?><img src="<?= e(product_image_url($recipe['image'])) ?>" alt="料理照片"><?php else: ?><span aria-hidden="true">✦</span><?php endif; ?></div>
+        <div class="recipe-editor-fields"><label>料理名称<input name="recipes[<?= $row ?>][name]" value="<?= e($recipe['name']) ?>" maxlength="200" placeholder="例如：玉米骨汤"></label><input type="hidden" name="recipes[<?= $row ?>][existing]" value="<?= e($recipe['existing']) ?>"><label class="recipe-image-picker"><input type="file" name="recipe_images[<?= $row ?>]" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" aria-label="选择料理照片"><span><?= $recipe['image'] !== '' ? '更换照片' : '＋ 添加照片' ?></span><small data-recipe-filename>JPG / PNG / WebP，最多 2 MB</small></label></div>
+        <button class="recipe-remove" type="button" data-recipe-remove aria-label="移除这道料理">×</button>
+      </div><?php endforeach; ?>
+    </div>
+    <template data-recipe-template><div class="recipe-editor-row" data-recipe-row><div class="recipe-editor-image" data-recipe-preview><span aria-hidden="true">✦</span></div><div class="recipe-editor-fields"><label>料理名称<input name="recipes[__INDEX__][name]" maxlength="200" placeholder="例如：玉米骨汤"></label><input type="hidden" name="recipes[__INDEX__][existing]" value=""><label class="recipe-image-picker"><input type="file" name="recipe_images[__INDEX__]" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" aria-label="选择料理照片"><span>＋ 添加照片</span><small data-recipe-filename>JPG / PNG / WebP，最多 2 MB</small></label></div><button class="recipe-remove" type="button" data-recipe-remove aria-label="移除这道料理">×</button></div></template>
+    <button class="recipe-add" type="button" data-recipe-add>＋ 添加料理</button><p class="recipe-editor-note">最多添加 12 道料理，照片选填；不更换照片时会保留原图。</p>
+  </section>
   <section class="product-gallery-editor" aria-labelledby="gallery-editor-title">
     <div class="product-gallery-editor-heading"><div><h2 id="gallery-editor-title">商品照片</h2><p>最多 6 张，每张不超过 2 MB，可分批添加。选择主图，会显示在商品列表。</p></div><span><?= count($gallery) ?> / 6</span></div>
     <?php if ($gallery): ?><div class="product-gallery-existing"><?php foreach ($gallery as $index => $image): ?><div class="product-gallery-item"><img src="<?= e(product_image_url($image)) ?>" alt="<?= e($form['name']) ?>照片 <?= $index + 1 ?>"><div class="product-gallery-controls"><label><input type="radio" name="cover_image" value="<?= $index ?>"<?= $index === 0 ? ' checked' : '' ?>> 主图</label><label><input type="checkbox" name="remove_images[]" value="<?= $index ?>"> 移除</label></div></div><?php endforeach; ?></div><?php endif; ?>

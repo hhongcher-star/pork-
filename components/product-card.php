@@ -1,4 +1,4 @@
-<article class="product-card" data-product-dishes="<?= e($product['dishes'] ?? '') ?>" data-product-images="<?= e(json_encode(array_map('product_image_url', $product['images'] ?? []), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)) ?>">
+<article class="product-card" data-product-dishes="<?= e($product['dishes'] ?? '') ?>" data-product-recipes="<?= e(json_encode(array_map(static fn(array $recipe): array => ['name'=>$recipe['name'], 'image'=>$recipe['image'] !== '' ? product_image_url($recipe['image']) : ''], $product['recipes'] ?? []), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)) ?>" data-product-images="<?= e(json_encode(array_map('product_image_url', $product['images'] ?? []), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)) ?>">
   <?php if ($product['image'] === 'product-placeholder.svg'): ?>
   <div class="product-photo"><img src="<?= e(product_image_url($product['image'])) ?>" alt="" loading="lazy"><span class="product-badge">精选推荐</span></div>
   <?php else: ?>

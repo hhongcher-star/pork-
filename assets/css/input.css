@@ -403,3 +403,61 @@ html{scroll-padding-top:var(--site-header-height)}
 .purchase-gallery-thumbnails img{width:100%;height:100%;object-fit:cover;border-radius:3px}
 .purchase-product{display:block}
 @media(max-width:600px){.purchase-gallery-main{aspect-ratio:4/3;max-height:245px}.purchase-gallery-thumbnails button{width:52px;height:52px}}
+
+/* Compact, scrollable product sheet with the purchase controls always visible. */
+.purchase-dialog{width:min(500px,calc(100% - 32px));max-height:min(720px,calc(100vh - 32px));max-height:min(720px,calc(100dvh - 32px));overflow:hidden;border-radius:18px;background:#fff}
+.purchase-dialog[open]{display:flex;flex-direction:column}
+.purchase-panel{display:flex;flex-direction:column;width:100%;min-height:0;max-height:inherit;overflow:hidden;padding:0}
+.purchase-topline{flex:none;min-height:60px;padding:11px 22px;border-bottom:1px solid #f1eae6;background:#fff}
+.purchase-brand{gap:9px;font-size:12px;letter-spacing:0}
+.purchase-brand img{width:29px;height:23px}
+.purchase-brand>span{display:flex;flex-direction:column;gap:2px;line-height:1.2}
+.purchase-brand small{color:#ae8b83;font-size:8px;font-weight:700;letter-spacing:.13em}
+.purchase-close{width:35px;height:35px;border:0;background:#f7f1ee;color:#77615b;font-size:23px}
+.purchase-content{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 22px 20px;scrollbar-width:thin;scrollbar-color:#d8c6bd transparent}
+.purchase-gallery{margin:0 0 15px}
+.purchase-gallery-main{aspect-ratio:16/10;max-height:255px;border:0;border-radius:10px;background:#f6efeb}
+.purchase-gallery .purchase-image{object-fit:cover}
+.purchase-gallery-thumbnails:not([hidden]){gap:7px;margin-top:8px}
+.purchase-gallery-thumbnails button{width:48px;height:48px}
+.purchase-product{padding:0 0 17px;border:0;border-bottom:1px solid #f1eae6;border-radius:0;background:transparent}
+.purchase-product-info{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;align-items:start}
+.purchase-product-info h3{grid-column:1;margin:0 0 5px;font-size:19px;line-height:1.35;overflow-wrap:anywhere}
+.purchase-product-info p{grid-column:1;min-width:0;line-height:1.6;overflow-wrap:anywhere}
+.purchase-price{grid-column:2;grid-row:1 / span 2;max-width:150px;text-align:right}
+.purchase-price .product-unit-price{margin:0}
+.purchase-price .product-unit-price strong{font-size:20px;overflow-wrap:anywhere}
+.purchase-price .product-unit-price small{margin-top:4px;font-size:10px}
+.purchase-dishes:not([hidden]){margin-top:16px;padding:0;border:0;border-radius:0;background:transparent}
+.purchase-dishes-heading{gap:7px}
+.purchase-dishes-icon{width:25px;height:25px;border-radius:7px;font-size:12px}
+.purchase-dishes-heading h3{font-size:12px}
+.purchase-dishes-list{gap:6px;margin-top:9px}
+.purchase-dishes-list span{padding:5px 10px;border:0;border-radius:5px;background:#f9f1ed;color:#86544a;font-size:11px}
+.purchase-form-slot{flex:none;padding:14px 22px 19px;border-top:1px solid #eee6e1;background:#fff;box-shadow:0 -8px 24px #47251b0a}
+.purchase-form-slot .product-cart-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 12px;margin:0}
+.purchase-form-slot .product-quantity{grid-column:1 / -1;align-items:center;font-size:13px}
+.purchase-form-slot .product-quantity>.weight-stepper{width:160px;max-width:58%;border-radius:6px}
+.purchase-form-slot .product-quantity .weight-stepper input{height:36px;font-size:14px}
+.purchase-form-slot .product-quantity .weight-stepper button{flex-basis:36px;width:36px;height:36px;font-size:18px}
+.purchase-form-slot .weight-grams{grid-column:1;grid-row:2;align-self:center;text-align:left;margin:0;color:#a38e84;font-size:11px}
+.purchase-form-slot .product-subtotal{grid-column:2;grid-row:2;display:flex;align-items:baseline;gap:8px;margin:0;padding:0;border:0;font-size:11px}
+.purchase-form-slot .product-subtotal output{font-size:16px}
+.purchase-form-slot .product-cart-button{grid-column:1 / -1;grid-row:3;min-height:46px;margin:2px 0 0;border-radius:6px;font-size:14px}
+@media(max-width:600px){.purchase-dialog{inset:auto 0 0;width:100%;max-height:calc(100vh - 18px);max-height:calc(100dvh - 18px);margin:0;border-radius:18px 18px 0 0}.purchase-topline{min-height:55px;padding:9px 18px}.purchase-content{padding:13px 18px 16px}.purchase-gallery-main{aspect-ratio:16/10;max-height:210px}.purchase-product-info h3{font-size:18px}.purchase-price .product-unit-price strong{font-size:18px}.purchase-form-slot{padding:11px 18px calc(13px + env(safe-area-inset-bottom))}}
+@media(max-width:340px){.purchase-topline,.purchase-content{padding-left:14px;padding-right:14px}.purchase-form-slot{padding-left:14px;padding-right:14px}.purchase-product-info{column-gap:8px}.purchase-price{max-width:110px}.purchase-product-info h3{font-size:16px}.purchase-price .product-unit-price strong{font-size:16px}}
+
+/* Cooking ideas: a food photo on the left and its name on the right. */
+.purchase-dishes:not([hidden]){margin-top:18px;padding-top:2px}
+.purchase-dishes-heading{gap:10px;align-items:center}
+.purchase-dishes-icon{width:36px;height:36px;border-radius:10px;background:#f9eae5;color:#8b1515}
+.purchase-dishes-icon svg{width:19px;height:19px;stroke-width:1.7}
+.purchase-dishes-heading h3{font-size:14px;color:#4b2e29}
+.purchase-dishes-heading p{margin:3px 0 0;color:#a49187;font-size:11px;line-height:1.4}
+.purchase-dishes-list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:12px}
+.purchase-dish-row{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;gap:14px;min-width:0;min-height:70px;overflow:hidden;border-radius:9px;background:#faf3ef}
+.purchase-dish-media{width:88px;height:70px;overflow:hidden;background:#f2e6df}
+.purchase-dish-media img{display:block;width:100%;height:100%;object-fit:cover}
+.purchase-dish-media.is-empty{display:grid;place-items:center;color:#a78e80;font-size:10px}
+.purchase-dish-row strong{min-width:0;padding:8px 14px 8px 0;color:#4a3029;font-size:14px;font-weight:750;line-height:1.5;overflow-wrap:anywhere;word-break:normal}
+@media(max-width:360px){.purchase-dish-row{grid-template-columns:76px minmax(0,1fr);gap:11px}.purchase-dish-media{width:76px;height:66px}.purchase-dish-row strong{font-size:13px}}

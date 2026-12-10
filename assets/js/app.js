@@ -305,6 +305,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const cards = document.querySelectorAll('.product-card');
   if (!dialog || !cards.length || typeof dialog.showModal !== 'function') return;
   const slot = dialog.querySelector('.purchase-form-slot');
+  const content = dialog.querySelector('.purchase-content');
   const image = dialog.querySelector('.purchase-image');
   const thumbnails = dialog.querySelector('.purchase-gallery-thumbnails');
   const previous = dialog.querySelector('.purchase-gallery-prev');
@@ -351,9 +352,30 @@ document.addEventListener('DOMContentLoaded', () => {
     originalNext = form.nextSibling;
     title.textContent = card.querySelector('.product-info h3')?.textContent || '商品';
     description.textContent = card.querySelector('.product-info p')?.textContent || '';
-    const dishes = (card.dataset.productDishes || '').split(/[，、,\n]+/).map(item => item.trim()).filter(Boolean);
+    let dishes;
+    try { dishes = JSON.parse(card.dataset.productRecipes || 'null'); } catch (_) { dishes = null; }
+    if (!Array.isArray(dishes)) dishes = (card.dataset.productDishes || '').split(/[，、,\n]+/).map(name => ({name: name.trim(), image: ''})).filter(item => item.name);
+    dishes = dishes.filter(item => item && typeof item.name === 'string' && item.name.trim());
     dishesList.replaceChildren();
-    dishes.forEach(name => { const tag = document.createElement('span'); tag.textContent = name; dishesList.appendChild(tag); });
+    dishes.forEach(dish => {
+      const row = document.createElement('div');
+      const media = document.createElement('div');
+      const name = document.createElement('strong');
+      row.className = 'purchase-dish-row';
+      media.className = 'purchase-dish-media';
+      const showPlaceholder = () => { media.textContent = '暂无照片'; media.classList.add('is-empty'); };
+      if (typeof dish.image === 'string' && dish.image) {
+        const photo = document.createElement('img');
+        photo.src = dish.image;
+        photo.alt = dish.name + '料理照片';
+        photo.loading = 'lazy';
+        photo.addEventListener('error', showPlaceholder, {once: true});
+        media.appendChild(photo);
+      } else { showPlaceholder(); }
+      name.textContent = dish.name;
+      row.append(media, name);
+      dishesList.appendChild(row);
+    });
     dishesSection.hidden = dishes.length === 0;
     const cardPrice = card.querySelector('.product-unit-price');
     price.replaceChildren();
@@ -380,6 +402,7 @@ document.addEventListener('DOMContentLoaded', () => {
     showImage(0);
     slot.appendChild(form);
     dialog.showModal();
+    content.scrollTop = 0;
     document.body.classList.add('purchase-dialog-open');
     close.focus();
   });
