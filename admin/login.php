@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 ?>
 <!doctype html>
 <html lang="zh-Hans">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>后台登录 | 南马鲜肉批发</title><link rel="stylesheet" href="<?= e(url('assets/css/admin.css')) ?>"><link rel="stylesheet" href="<?= e(url('assets/css/admin-guide.css') . '?v=' . substr(hash_file('sha256', __DIR__ . '/../assets/css/admin-guide.css'), 0, 12)) ?>"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>后台登录 | 南马鲜肉批发</title><link rel="stylesheet" href="<?= e(url('assets/css/admin.css') . '?v=' . substr(hash_file('sha256', __DIR__ . '/../assets/css/admin.css'), 0, 12)) ?>"><link rel="stylesheet" href="<?= e(url('assets/css/admin-guide.css') . '?v=' . substr(hash_file('sha256', __DIR__ . '/../assets/css/admin-guide.css'), 0, 12)) ?>"></head>
 <body class="login-page">
   <main class="login-shell">
     <section class="login-aside" aria-label="南马鲜肉批发管理后台">
@@ -53,5 +53,5 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   </main>
   <?php render_admin_guide_dialog(); ?>
   <script src="<?= e(url('assets/js/admin-guide.js') . '?v=' . substr(hash_file('sha256', __DIR__ . '/../assets/js/admin-guide.js'), 0, 12)) ?>" defer></script>
-  <script src="<?= e(url('assets/js/admin-login.js')) ?>" defer></script>
+  <script src="<?= e(url('assets/js/admin-login.js') . '?v=' . substr(hash_file('sha256', __DIR__ . '/../assets/js/admin-login.js'), 0, 12)) ?>" defer></script>
 </body></html>

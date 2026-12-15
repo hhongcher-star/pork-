@@ -9,7 +9,7 @@ $editing = $id !== '';
 $db = database();
 $product = null;
 if ($editing) {
-    $stmt = $db->prepare('SELECT id, category_id, slug, name_zh, description, image_path, price_per_kg, active FROM products WHERE id = ?');
+    $stmt = $db->prepare('SELECT id, category_id, slug, name_zh, description, image_path, price_per_kg, sale_unit, package_price, weight_step_g, package_weight_g, active FROM products WHERE id = ?');
     $stmt->execute([$id]);
     $product = $stmt->fetch();
     if (!$product) { http_response_code(404); exit('找不到商品。'); }
@@ -36,6 +36,7 @@ $form = [
     'name'=>$product['name_zh'] ?? '', 'description'=>$product['description'] ?? '',
     'price'=>$product['price_per_kg'] ?? '', 'category_id'=>(string)($product['category_id'] ?? ''),
     'active'=>(string)($product['active'] ?? '1'),
+    'package_price'=>(string)($product['package_price'] ?? ''), 'sale_unit'=>$product['sale_unit'] ?? 'weight', 'weight_step_g'=>(string)($product['weight_step_g'] ?? '100'), 'package_weight_g'=>(string)($product['package_weight_g'] ?? ''),
 ];
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$_POST && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
@@ -54,8 +55,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$_POST && (int)($_SERVER['CONTENT_
         }
     }
     if (!preg_match('/^.{1,160}$/us', $form['name']) || !preg_match('/^.{0,500}$/us', $form['description']) ||
-        !preg_match('/^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/D', $form['price']) ||
-        !ctype_digit($form['category_id']) || (int)$form['category_id'] < 1 || !in_array($form['active'], ['0','1'], true)) {
+        (!in_array($form['sale_unit'], ['weight','both'], true) ? false : !preg_match('/^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/D', $form['price'])) || (!in_array($form['sale_unit'], ['package','both'], true) ? false : !preg_match('/^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/D', $form['package_price'])) ||
+        !ctype_digit($form['category_id']) || (int)$form['category_id'] < 1 || !in_array($form['active'], ['0','1'], true) || !in_array($form['sale_unit'], ['weight','package','both'], true) || !ctype_digit($form['weight_step_g']) || (int)$form['weight_step_g'] < 1 || (int)$form['weight_step_g'] > 1000000 || ($form['package_weight_g'] !== '' && (!ctype_digit($form['package_weight_g']) || (int)$form['package_weight_g'] < 1 || (int)$form['package_weight_g'] > 1000000))) {
         $error = '请填写商品名称、分类和有效价格；简介最多 500 字。';
     } else {
         $newImages = [];
@@ -111,11 +112,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$_POST && (int)($_SERVER['CONTENT_
                 $saved = save_product_image($file);
                 if ($saved !== null) { $newImages[] = $saved; }
             }
+            $updatedGallery = array_merge($kept, $newImages);
             foreach ($recipeUploads as $index => $file) {
                 $saved = save_product_image($file);
                 if ($saved !== null) { $newImages[] = $saved; $updatedRecipes[$index]['image'] = $saved; }
             }
-            $updatedGallery = array_merge($kept, $newImages);
             $cover = $updatedGallery[0] ?? 'product-placeholder.svg';
             $db->beginTransaction();
             $stmt = $db->prepare('SELECT id FROM categories WHERE id = ? FOR UPDATE');
@@ -137,12 +138,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$_POST && (int)($_SERVER['CONTENT_
                 $lockedRecipes = product_recipes($stmt->fetchColumn(), $lockedDishes === false ? default_product_dishes($lockedProduct['slug']) : (string)$lockedDishes);
                 $lockedRecipesVersion = hash('sha256', json_encode($lockedRecipes, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
                 if (!hash_equals($recipesVersion, $lockedRecipesVersion)) { throw new DomainException('料理资料已被更新，请刷新页面后重新编辑。'); }
-                $sql = 'UPDATE products SET name_zh = ?, description = ?, price_per_kg = ?, category_id = ?, active = ?, image_path = ? WHERE id = ?';
-                $params = [$form['name'], $form['description'], $form['price'], $form['category_id'], $form['active'], $cover, $id];
+                $sql = 'UPDATE products SET name_zh = ?, description = ?, price_per_kg = ?, category_id = ?, active = ?, image_path = ?, sale_unit = ?, package_price = ?, weight_step_g = ?, package_weight_g = ? WHERE id = ?';
+                $params = [$form['name'], $form['description'], $form['price'] === '' ? null : $form['price'], $form['category_id'], $form['active'], $cover, $form['sale_unit'], $form['package_price'] === '' ? null : $form['package_price'], $form['weight_step_g'], $form['package_weight_g'] === '' ? null : $form['package_weight_g'], $id];
                 $db->prepare($sql)->execute($params);
             } else {
-                $stmt = $db->prepare('INSERT INTO products (name_zh, description, price_per_kg, category_id, active, image_path) VALUES (?, ?, ?, ?, ?, ?)');
-                $stmt->execute([$form['name'], $form['description'], $form['price'], $form['category_id'], $form['active'], $cover]);
+                $stmt = $db->prepare('INSERT INTO products (name_zh, description, price_per_kg, category_id, active, image_path, sale_unit, package_price, weight_step_g, package_weight_g) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+                $stmt->execute([$form['name'], $form['description'], $form['price'] === '' ? null : $form['price'], $form['category_id'], $form['active'], $cover, $form['sale_unit'], $form['package_price'] === '' ? null : $form['package_price'], $form['weight_step_g'], $form['package_weight_g'] === '' ? null : $form['package_weight_g']]);
                 $id = $db->lastInsertId();
             }
             $db->prepare('INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)')->execute(['product_dishes_' . $id, implode('、', array_column($updatedRecipes, 'name'))]);
@@ -174,7 +175,8 @@ require __DIR__ . '/../includes/admin-header.php';
   <input type="hidden" name="gallery_version" value="<?= e($galleryVersion) ?>">
   <input type="hidden" name="recipes_version" value="<?= e($recipesVersion) ?>">
   <input type="hidden" name="recipes_present" value="1">
-  <div class="editor-grid"><label class="settings-field">商品名称<input name="name" value="<?= e($form['name']) ?>" maxlength="160" required></label><label class="settings-field">商品分类<select name="category_id" required><option value="">请选择分类</option><?php foreach ($categories as $category): ?><option value="<?= e((string)$category['id']) ?>"<?= $form['category_id'] === (string)$category['id'] ? ' selected' : '' ?>><?= e($category['name_zh']) ?></option><?php endforeach; ?></select></label><label class="settings-field">价格 <span>RM / kg</span><input name="price" type="number" min="0" max="99999999.99" step="0.01" value="<?= e((string)$form['price']) ?>" required></label><label class="settings-field">展示状态<select name="active"><option value="1"<?= $form['active'] === '1' ? ' selected' : '' ?>>展示中</option><option value="0"<?= $form['active'] === '0' ? ' selected' : '' ?>>已下架</option></select></label></div>
+  <div class="editor-grid"><label class="settings-field">商品名称<input name="name" value="<?= e($form['name']) ?>" maxlength="160" required></label><label class="settings-field">商品分类<select name="category_id" required><option value="">请选择分类</option><?php foreach ($categories as $category): ?><option value="<?= e((string)$category['id']) ?>"<?= $form['category_id'] === (string)$category['id'] ? ' selected' : '' ?>><?= e($category['name_zh']) ?></option><?php endforeach; ?></select></label><label class="settings-field">重量价格 <span>RM / kg</span><input name="price" type="number" min="0" max="99999999.99" step="0.01" value="<?= e((string)$form['price']) ?>"></label><label class="settings-field">展示状态<select name="active"><option value="1"<?= $form['active'] === '1' ? ' selected' : '' ?>>展示中</option><option value="0"<?= $form['active'] === '0' ? ' selected' : '' ?>>已下架</option></select></label></div>
+  <div class="editor-grid"><label class="settings-field">销售方式<select name="sale_unit"><option value="weight"<?= $form['sale_unit'] === 'weight' ? ' selected' : '' ?>>按重量</option><option value="package"<?= $form['sale_unit'] === 'package' ? ' selected' : '' ?>>按包装</option><option value="both"<?= $form['sale_unit'] === 'both' ? ' selected' : '' ?>>同时提供两种</option></select></label><label class="settings-field">包装价格 <span>RM / 包</span><input name="package_price" type="number" min="0" max="99999999.99" step="0.01" value="<?= e($form['package_price']) ?>"></label><label class="settings-field">重量增减单位（克）<input name="weight_step_g" type="number" min="1" max="1000000" step="1" value="<?= e($form['weight_step_g']) ?>" required></label><label class="settings-field">每包重量（克，选填）<input name="package_weight_g" type="number" min="1" max="1000000" step="1" value="<?= e($form['package_weight_g']) ?>"></label></div>
   <label class="settings-field">商品简介 <span>选填</span><textarea name="description" rows="3" maxlength="500"><?= e($form['description']) ?></textarea></label>
   <section class="recipe-editor" aria-labelledby="recipe-editor-title" data-recipe-editor data-next-index="<?= max(1, count($displayRecipes)) ?>">
     <div class="recipe-editor-heading"><div><span>COOKING IDEAS</span><h2 id="recipe-editor-title">适合料理</h2><p>为这款商品推荐料理，添加名称和照片后会显示在商品窗口。</p></div></div>

@@ -5,19 +5,19 @@ require_once __DIR__ . '/includes/functions.php';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $token = $_POST['csrf_token'] ?? null;
     if (!is_string($token) || !csrf_valid($token)) { http_response_code(403); exit('请求已过期，请刷新页面后重试。'); }
-    [$ok, $message] = cart_apply($_POST['action'] ?? '', $_POST['product_id'] ?? '', $_POST['quantity'] ?? null);
+    [$ok, $message] = cart_apply($_POST['action'] ?? '', $_POST['product_id'] ?? '', $_POST['quantity'] ?? null, $_POST['sale_unit'] ?? null);
     $_SESSION[$ok ? 'cart_flash' : 'cart_error'] = $message;
     header('Location: ' . url('cart.php'), true, 303);
     exit;
 }
 
 $items = cart_items();
-$totalTenths = array_sum(array_column($items, 'tenths'));
+$totalTenths = array_sum(array_map('item_weight_g', $items));
 $flash = $_SESSION['cart_flash'] ?? '';
 $error = $_SESSION['cart_error'] ?? '';
 unset($_SESSION['cart_flash'], $_SESSION['cart_error']);
 $totalSen = 0;
-foreach ($items as $item) { $totalSen += line_total_sen($item['price_sen'], $item['tenths']); }
+foreach ($items as $item) { $totalSen += item_total_sen($item); }
 $pageTitle = '购物车';
 $hideFloatingCart = true;
 require __DIR__ . '/includes/header.php';

@@ -1,4 +1,9 @@
 Options -Indexes
+<IfModule mod_headers.c>
+<FilesMatch "\.(css|js|jpe?g|png|webp|svg)$">
+Header set Cache-Control "no-cache, must-revalidate"
+</FilesMatch>
+</IfModule>
 <IfModule mod_rewrite.c>
 RewriteEngine On
 RewriteRule ^private-([a-f0-9]{64})/?$ admin/access.php?key=$1 [L,QSA]

@@ -487,3 +487,13 @@ html{scroll-padding-top:var(--site-header-height)}
  .text-link:hover svg,.catalog-hero-link:hover svg,.contact-products-link:hover svg{transform:translateX(3px)}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.purchase-dialog[open] .purchase-panel,.purchase-dialog[open]::backdrop,.main-nav.is-open{animation:none!important}.product-card,.category-card,.product-photo img,.category-image img{transition:none!important}}
+
+/* Keep both purchase options in their own row on phones and desktops. */
+.product-cart-form .sale-unit-choice{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#594c47;font-size:13px;font-weight:700;min-width:0}
+.product-cart-form .sale-unit-choice .ui-select{width:min(190px,65%);min-width:0}
+.product-cart-form .sale-unit-choice select:not(.ui-native-control){max-width:65%;min-height:38px}
+.purchase-form-slot .sale-dual .sale-unit-choice{grid-column:1/-1;grid-row:1}
+.purchase-form-slot .sale-dual .product-quantity{grid-row:2}
+.purchase-form-slot .sale-dual .weight-grams,.purchase-form-slot .sale-dual .product-subtotal{grid-row:3}
+.purchase-form-slot .sale-dual .product-cart-button{grid-row:4}
+@media(max-height:450px){.purchase-dialog[open]{overflow-y:auto}.purchase-panel{overflow:visible;max-height:none}.purchase-content{flex:none;overflow:visible}.purchase-form-slot{flex:none}}

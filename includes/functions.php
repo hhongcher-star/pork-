@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/sales-units.php';
 function e(?string $value): string { return htmlspecialchars($value ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function url(string $path = ''): string { return BASE_PATH . '/' . ltrim($path, '/'); }
 function csrf_token(): string { if (empty($_SESSION['csrf_token'])) { $_SESSION['csrf_token'] = bin2hex(random_bytes(32)); } return $_SESSION['csrf_token']; }
@@ -75,13 +76,14 @@ function product_recipes($encoded, string $legacy): array {
 
 /** Prices are read from the database for every request, never from the client. */
 function product_catalog(bool $includeInactive = false): array {
-    $sql = "SELECT p.id AS db_id, p.category_id, COALESCE(p.slug, CONCAT('p-', p.id)) AS code, c.slug AS category, p.name_zh, p.description, p.image_path, p.price_per_kg, p.active, dishes.setting_value AS dishes, gallery.setting_value AS gallery, recipes.setting_value AS recipes FROM products p JOIN categories c ON c.id = p.category_id LEFT JOIN settings dishes ON dishes.setting_key = CONCAT('product_dishes_', p.id) LEFT JOIN settings gallery ON gallery.setting_key = CONCAT('product_gallery_', p.id) LEFT JOIN settings recipes ON recipes.setting_key = CONCAT('product_recipes_', p.id)";
-    if (!$includeInactive) { $sql .= ' WHERE p.active = 1 AND p.price_per_kg IS NOT NULL'; }
+    $sql = "SELECT p.id AS db_id, p.category_id, COALESCE(p.slug, CONCAT('p-', p.id)) AS code, c.slug AS category, p.name_zh, p.description, p.image_path, p.price_per_kg, p.sale_unit, p.package_price, p.weight_step_g, p.package_weight_g, p.active, dishes.setting_value AS dishes, gallery.setting_value AS gallery, recipes.setting_value AS recipes FROM products p JOIN categories c ON c.id = p.category_id LEFT JOIN settings dishes ON dishes.setting_key = CONCAT('product_dishes_', p.id) LEFT JOIN settings gallery ON gallery.setting_key = CONCAT('product_gallery_', p.id) LEFT JOIN settings recipes ON recipes.setting_key = CONCAT('product_recipes_', p.id)";
+    if (!$includeInactive) { $sql .= " WHERE p.active = 1 AND ((p.sale_unit = 'weight' AND p.price_per_kg IS NOT NULL) OR (p.sale_unit = 'package' AND p.package_price IS NOT NULL) OR (p.sale_unit = 'both' AND p.price_per_kg IS NOT NULL AND p.package_price IS NOT NULL))"; }
     $sql .= ' ORDER BY p.id';
     $rows = database()->query($sql)->fetchAll();
     return array_map(static fn(array $p): array => [
         'id' => $p['code'], 'db_id' => (int)$p['db_id'], 'category_id' => (int)$p['category_id'], 'category' => $p['category'],
-        'price_sen' => $p['price_per_kg'] === null ? null : (int)round((float)$p['price_per_kg'] * 100),
+        'price_sen' => ($p['sale_unit'] === 'package' ? $p['package_price'] : $p['price_per_kg']) === null ? null : (int)round((float)($p['sale_unit'] === 'package' ? $p['package_price'] : $p['price_per_kg']) * 100), 'weight_price_sen'=>$p['price_per_kg'] === null ? null : (int)round((float)$p['price_per_kg'] * 100), 'package_price_sen'=>$p['package_price'] === null ? null : (int)round((float)$p['package_price'] * 100),
+        'sale_unit'=>$p['sale_unit'], 'weight_step_g'=>(int)$p['weight_step_g'], 'package_weight_g'=>$p['package_weight_g'] === null ? null : (int)$p['package_weight_g'],
         'name' => $p['name_zh'], 'subtitle' => $p['description'] ?? '', 'dishes' => $p['dishes'] ?? default_product_dishes($p['code']),
         'recipes' => product_recipes($p['recipes'], $p['dishes'] ?? default_product_dishes($p['code'])),
         'image' => $p['image_path'] ?: 'product-placeholder.svg', 'images' => product_image_gallery($p['image_path'], $p['gallery']), 'active' => (bool)$p['active'],
@@ -108,51 +110,55 @@ function featured_products(): array {
     return array_values($featured);
 }
 
-/** Return only known products and validated quantities, stored as tenths of a kilogram. */
+/** Quantities are stored in grams or whole packages with their sale unit. */
 function cart_items(): array {
     $catalog = array_column(product_catalog(), null, 'id');
     $saved = $_SESSION['cart'] ?? [];
     if (!is_array($saved)) { return []; }
     $items = [];
-    foreach ($saved as $id => $tenths) {
-        if (isset($catalog[$id]) && is_int($tenths) && $tenths >= 1 && $tenths <= 10000) {
-            $items[$id] = $catalog[$id] + ['tenths' => $tenths];
-        }
+    foreach ($saved as $key => $entry) {
+        if (is_int($entry)) { $entry = ['unit'=>'weight', 'quantity'=>$entry * 100]; }
+        $id = explode('|', (string)$key, 2)[0];
+        $product = $catalog[$id] ?? null;
+        $unit = is_array($entry) ? ($entry['unit'] ?? null) : null;
+        if (!$product || !in_array($unit, ['weight','package'], true) || ($product['sale_unit'] !== 'both' && $unit !== $product['sale_unit']) || !is_int($entry['quantity'] ?? null)) { continue; }
+        $quantity = $entry['quantity'];
+        if ($quantity < 1 || ($unit === 'weight' && ($product['weight_price_sen'] === null || $quantity > 1000000 || $quantity % $product['weight_step_g'] !== 0)) || ($unit === 'package' && ($product['package_price_sen'] === null || $quantity > 1000))) { continue; }
+        $product['sale_unit'] = $unit;
+        $product['price_sen'] = $unit === 'weight' ? $product['weight_price_sen'] : $product['package_price_sen'];
+        $items[$id . '|' . $unit] = $product + ['quantity'=>$quantity];
     }
-    if (count($items) !== count($saved)) {
-        $_SESSION['cart'] = array_map(static fn(array $item): int => $item['tenths'], $items);
-        $_SESSION['cart_error'] = '部分商品已下架或不可购买，已从购物车移除。';
-    }
+    if (count($items) !== count($saved)) { $_SESSION['cart_error'] = '部分商品已变更，已从购物车移除。'; }
+    $_SESSION['cart'] = array_map(static fn(array $item): array => ['unit'=>$item['sale_unit'], 'quantity'=>$item['quantity']], $items);
     return $items;
 }
 function cart_count(): int { return count(cart_items()); }
-function format_kg(int $tenths): string { return $tenths % 10 === 0 ? (string) intdiv($tenths, 10) : number_format($tenths / 10, 1, '.', ''); }
-function parse_kg($value): ?int {
-    if (!is_string($value) || !preg_match('/^(?:0|[1-9]\d{0,3})(?:\.\d)?$/D', $value)) { return null; }
-    $tenths = (int) round((float) $value * 10);
-    return $tenths >= 1 && $tenths <= 10000 ? $tenths : null;
-}
-
+function format_kg(int $grams): string { return rtrim(rtrim(number_format($grams / 1000, 3, '.', ''), '0'), '.') ?: '0'; }
 function money_sen(int $sen): string { return 'RM ' . number_format($sen / 100, 2, '.', ','); }
 function line_total_sen(int $priceSen, int $tenths): int { return intdiv($priceSen * $tenths + 5, 10); }
-
-/** Modify a cart using only server-side catalogue data and validated quantities. */
-function cart_apply($action, $id, $quantity): array {
+function item_total_sen(array $item): int { return sale_total_sen($item['price_sen'], $item['quantity'], $item['sale_unit']); }
+function item_weight_g(array $item): int { return $item['sale_unit'] === 'weight' ? $item['quantity'] : $item['quantity'] * ($item['package_weight_g'] ?? 0); }
+function item_quantity_label(array $item): string { return $item['sale_unit'] === 'package' ? $item['quantity'] . ' 包' : format_kg($item['quantity']) . ' kg'; }
+function item_price_unit(array $item): string { return $item['sale_unit'] === 'package' ? '包' : 'kg'; }
+function cart_apply($action, $id, $quantity, $requestedUnit = null): array {
     if (!is_string($action) || !is_string($id)) { return [false, '请求无效，请重试。']; }
     $catalog = array_column(product_catalog(), null, 'id');
-    $saved = [];
-    foreach (cart_items() as $key => $item) { $saved[$key] = $item['tenths']; }
+    cart_items(); $saved = $_SESSION['cart'];
     if ($action === 'clear') { $_SESSION['cart'] = []; return [true, '购物车已清空。']; }
-    if (!isset($catalog[$id])) { return [false, '找不到该商品，请重新选择。']; }
-    if ($action === 'remove') { unset($saved[$id]); $_SESSION['cart'] = $saved; return [true, '商品已移除。']; }
-    if ($action !== 'add' && $action !== 'update') { return [false, '请求无效，请重试。']; }
-    $tenths = parse_kg($quantity);
-    if ($tenths === null) { return [false, '请输入 0.1 至 1000 公斤的数量，最多保留一位小数。']; }
-    if ($action === 'update' && !isset($saved[$id])) { return [false, '商品不在购物车中，请重新选择。']; }
-    if ($action === 'add' && !isset($saved[$id]) && count($saved) >= 100) { return [false, '购物车最多可添加 100 种商品。']; }
-    $newQuantity = $action === 'add' ? ($saved[$id] ?? 0) + $tenths : $tenths;
-    if ($newQuantity > 10000) { return [false, '单个商品数量不能超过 1000 公斤。']; }
-    $saved[$id] = $newQuantity;
-    $_SESSION['cart'] = $saved;
+    [$productId, $keyUnit] = array_pad(explode('|', $id, 2), 2, null);
+    $product = $catalog[$productId] ?? null;
+    if (!$product) { return [false, '找不到该商品，请重新选择。']; }
+    $unit = $action === 'add' ? ($requestedUnit ?: ($product['sale_unit'] === 'both' ? 'weight' : $product['sale_unit'])) : ($keyUnit ?: $product['sale_unit']);
+    if (!in_array($unit, ['weight','package'], true) || ($product['sale_unit'] !== 'both' && $product['sale_unit'] !== $unit)) { return [false, '商品销售方式已变更。']; }
+    $key = $productId . '|' . $unit;
+    if ($action === 'remove') { unset($saved[$key]); $_SESSION['cart'] = $saved; return [true, '商品已移除。']; }
+    if (!in_array($action, ['add','update'], true) || !is_string($quantity)) { return [false, '请求无效，请重试。']; }
+    $amount = sale_quantity($quantity, $unit, $product['weight_step_g']);
+    if ($amount === null) { return [false, '请输入有效数量，并按商品规定的单位增减。']; }
+    if ($action === 'update' && !isset($saved[$key])) { return [false, '商品不在购物车中。']; }
+    if ($action === 'add' && !isset($saved[$key]) && count($saved) >= 100) { return [false, '购物车最多可添加 100 种商品。']; }
+    $amount += $action === 'add' ? ($saved[$key]['quantity'] ?? 0) : 0;
+    if ($amount > ($unit === 'weight' ? 1000000 : 1000)) { return [false, '商品数量超出上限。']; }
+    $saved[$key] = ['unit'=>$unit, 'quantity'=>$amount]; $_SESSION['cart'] = $saved;
     return [true, $action === 'add' ? '商品已加入购物车。' : '数量已更新。'];
 }

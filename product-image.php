@@ -9,6 +9,6 @@ if (!is_file($path) || !is_readable($path)) { http_response_code(404); exit; }
 $mime = ['jpg'=>'image/jpeg', 'png'=>'image/png', 'webp'=>'image/webp'][$match[1]];
 header('Content-Type: ' . $mime);
 header('X-Content-Type-Options: nosniff');
-header('Cache-Control: public, max-age=86400');
+header('Cache-Control: no-cache, must-revalidate');
 header('Content-Length: ' . filesize($path));
 readfile($path);

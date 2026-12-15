@@ -28,9 +28,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 $items = cart_items();
 $quote = hash_hmac('sha256', cart_quote($items, $rules, $form['region']), csrf_token());
-$totalTenths = array_sum(array_column($items, 'tenths'));
+$totalTenths = array_sum(array_map('item_weight_g', $items));
 $totalSen = 0;
-foreach ($items as $item) { $totalSen += line_total_sen($item['price_sen'], $item['tenths']); }
+foreach ($items as $item) { $totalSen += item_total_sen($item); }
 $amounts = !$rules['regions_enabled'] || in_array($form['region'], ['west','east'], true) ? shipping_calculate($totalSen, $rules, $form['region']) : null;
 $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kuala_Lumpur')))->format('d/m/Y');
 $pageTitle = '结账清单';
@@ -52,14 +52,14 @@ require __DIR__ . '/includes/header.php';
           <div class="receipt-items">
             <?php foreach ($items as $item): ?>
               <article class="receipt-item">
-                <div class="receipt-item-product"><img src="<?= e(product_image_url($item['image'])) ?>" alt="" loading="lazy"><div class="receipt-item-description"><h2><?= e($item['name']) ?></h2><small><?= number_format($item['tenths'] * 100) ?> g</small></div></div>
-                <div class="receipt-item-price"><span class="receipt-mobile-label">单价</span><?= e(money_sen($item['price_sen'])) ?> / kg</div>
-                <div class="receipt-item-weight"><span class="receipt-mobile-label">数量</span><?= e(format_kg($item['tenths'])) ?> kg</div>
-                <div class="receipt-item-amount"><span class="receipt-mobile-label">金额</span><strong><?= e(money_sen(line_total_sen($item['price_sen'], $item['tenths']))) ?></strong></div>
+                <div class="receipt-item-product"><img src="<?= e(product_image_url($item['image'])) ?>" alt="" loading="lazy"><div class="receipt-item-description"><h2><?= e($item['name']) ?></h2><small><?= $item['sale_unit'] === 'package' ? e($item['package_weight_g'] !== null ? $item['package_weight_g'] . ' g / 包' : '') : e(number_format($item['quantity']) . ' g') ?></small></div></div>
+                <div class="receipt-item-price"><span class="receipt-mobile-label">单价</span><?= e(money_sen($item['price_sen'])) ?> / <?= e(item_price_unit($item)) ?></div>
+                <div class="receipt-item-weight"><span class="receipt-mobile-label">数量</span><?= e(item_quantity_label($item)) ?></div>
+                <div class="receipt-item-amount"><span class="receipt-mobile-label">金额</span><strong><?= e(money_sen(item_total_sen($item))) ?></strong></div>
               </article>
             <?php endforeach; ?>
           </div>
-          <div class="receipt-totals"><div><span><i data-lucide="tag" aria-hidden="true"></i> 商品种类</span><strong><?= count($items) ?> 种</strong></div><div><span><i data-lucide="scale" aria-hidden="true"></i> 总重量</span><strong><?= e(format_kg($totalTenths)) ?> kg</strong></div><div><span>商品合计</span><strong><?= e(money_sen($totalSen)) ?></strong></div><div><span>实付运费<?= $amounts && $amounts['free'] ? '（已免运费）' : '' ?></span><strong><?= $amounts ? e(money_sen($amounts['shipping_sen'])) : '选择地区后计算' ?></strong></div><?php if ($amounts && $amounts['discount_sen'] > 0): ?><div><span>其中已省运费</span><strong><?= e(money_sen($amounts['discount_sen'])) ?></strong></div><?php endif; ?><?php if ($amounts && $amounts['gift'] !== null): ?><div><span>满额赠礼</span><strong><?= e($amounts['gift']) ?></strong></div><?php endif; ?><div class="receipt-grand-total"><span>订单合计</span><strong><?= $amounts ? e(money_sen($amounts['total_sen'])) : '待计算' ?></strong></div></div>
+          <div class="receipt-totals"><div><span><i data-lucide="tag" aria-hidden="true"></i> 商品种类</span><strong><?= count($items) ?> 种</strong></div><div><span><i data-lucide="scale" aria-hidden="true"></i> 已知总重量</span><strong><?= e(format_kg($totalTenths)) ?> kg</strong></div><div><span>商品合计</span><strong><?= e(money_sen($totalSen)) ?></strong></div><div><span>实付运费<?= $amounts && $amounts['free'] ? '（已免运费）' : '' ?></span><strong><?= $amounts ? e(money_sen($amounts['shipping_sen'])) : '选择地区后计算' ?></strong></div><?php if ($amounts && $amounts['discount_sen'] > 0): ?><div><span>其中已省运费</span><strong><?= e(money_sen($amounts['discount_sen'])) ?></strong></div><?php endif; ?><?php if ($amounts && $amounts['gift'] !== null): ?><div><span>满额赠礼</span><strong><?= e($amounts['gift']) ?></strong></div><?php endif; ?><div class="receipt-grand-total"><span>订单合计</span><strong><?= $amounts ? e(money_sen($amounts['total_sen'])) : '待计算' ?></strong></div></div>
           <div class="receipt-end"><img class="receipt-watermark" src="<?= e(url('assets/icons/pig.svg')) ?>" alt="" aria-hidden="true"><span>感谢您选择南马鲜肉批发</span><small>采购清单 · 南马鲜肉批发</small><small>此清单尚未提交订单。</small></div>
         </section>
         <aside class="checkout-actions"><span class="section-kicker">ORDER SUMMARY</span><h2>确认您的采购清单</h2><p>填写资料后提交订单，我们会联系您确认付款及配送安排。</p><div data-checkout-summary><div class="checkout-charge"><span>商品合计</span><strong><?= e(money_sen($totalSen)) ?></strong></div><div class="checkout-charge"><span>实付运费<?= $amounts && $amounts['free'] ? '（已免运费）' : '' ?></span><strong><?= $amounts ? e(money_sen($amounts['shipping_sen'])) : '选择地区后计算' ?></strong></div><?php if ($amounts && $amounts['discount_sen'] > 0): ?><div class="checkout-charge"><span>其中已省运费</span><strong><?= e(money_sen($amounts['discount_sen'])) ?></strong></div><?php endif; ?><?php if ($amounts && $amounts['gift'] !== null): ?><div class="checkout-charge"><span>满额赠礼</span><strong><?= e($amounts['gift']) ?></strong></div><?php endif; ?><div class="checkout-actions-total"><span>订单合计</span><strong><?= $amounts ? e(money_sen($amounts['total_sen'])) : '待计算' ?></strong></div></div>

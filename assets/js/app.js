@@ -46,34 +46,52 @@ function initialiseWeightControls(root = document) {
     const grams = form.querySelector('.weight-grams');
     const minus = form.querySelector('.weight-minus');
     const plus = form.querySelector('.weight-plus');
-    const price = Number(form.dataset.priceSen);
-    const readTenths = () => {
-      const value = input.value;
-      const amount = Number(value);
-      if (!/^(?:0|[1-9]\d{0,3})(?:\.\d)?$/.test(value) || amount < 0.1 || amount > 1000) return null;
-      return Math.round(amount * 10);
+    let price = Number(form.dataset.priceSen);
+    let packageUnit = form.dataset.unit === 'package';
+    let scale = packageUnit ? 1 : 1000;
+    if (form.dataset.dual === 'true') input.min = input.step = String(Number(form.dataset.stepGrams) / 1000);
+    let stepSize = Math.round(Number(input.step) * scale);
+    const readQuantity = () => {
+      const amount = Number(input.value);
+      const units = Math.round(amount * scale);
+      if (!input.value || !Number.isFinite(amount) || Math.abs(units / scale - amount) > 0.0000001 || units < stepSize || units > 1000 * scale || units % stepSize !== 0) return null;
+      return units;
     };
     const update = () => {
-      const tenths = readTenths();
-      if (grams) grams.textContent = tenths === null ? '— g' : (tenths * 100).toLocaleString('en-MY') + ' g';
+      const quantity = readQuantity();
+      if (grams) grams.textContent = packageUnit ? (form.dataset.packageWeight && Number(form.dataset.packageWeight) ? form.dataset.packageWeight + ' g / 包' : '') : (quantity === null ? '— g' : quantity.toLocaleString('en-MY') + ' g');
       if (output) {
-        const cents = tenths === null ? null : Math.floor((price * tenths + 5) / 10);
+        const cents = quantity === null ? null : (packageUnit ? price * quantity : Math.floor((price * quantity + 500) / 1000));
         output.textContent = cents === null ? '—' : 'RM ' + (cents / 100).toLocaleString('en-MY', {minimumFractionDigits:2, maximumFractionDigits:2});
       }
-      minus.disabled = tenths !== null && tenths <= 1;
-      plus.disabled = tenths !== null && tenths >= 10000;
+      minus.disabled = quantity === null || quantity <= stepSize;
+      plus.disabled = quantity === null || quantity + stepSize > 1000 * scale;
     };
-    const step = delta => {
-      const tenths = readTenths();
-      if (tenths === null) { input.reportValidity(); return; }
-      const next = Math.max(1, Math.min(10000, tenths + delta));
-      if (next === tenths) return;
-      input.value = (next / 10).toFixed(1).replace(/\.0$/, '');
+    const step = direction => {
+      const quantity = readQuantity();
+      if (quantity === null) { input.reportValidity(); return; }
+      const next = quantity + direction * stepSize;
+      if (next < stepSize || next > 1000 * scale) return;
+      input.value = String(next / scale);
       update();
       if (form.classList.contains('cart-quantity')) form.requestSubmit();
     };
     minus.addEventListener('click', () => step(-1));
     plus.addEventListener('click', () => step(1));
+    const unitSelector = form.querySelector('[data-sale-unit]');
+    unitSelector?.addEventListener('change', () => {
+      packageUnit = unitSelector.value === 'package';
+      scale = packageUnit ? 1 : 1000;
+      stepSize = packageUnit ? 1 : Number(form.dataset.stepGrams);
+      price = Number(packageUnit ? form.dataset.packagePrice : form.dataset.weightPrice);
+      const increment = stepSize / scale;
+      input.min = input.step = input.value = String(increment);
+      const unit = form.querySelector('.weight-unit');
+      if (unit) unit.textContent = packageUnit ? '包' : 'kg';
+      const label = form.querySelector('.product-quantity label');
+      if (label) label.textContent = packageUnit ? '数量' : '重量';
+      update();
+    });
     input.addEventListener('input', update);
     if (form.classList.contains('cart-quantity') && form.closest('.cart-view') && window.fetch) {
       const manualUpdate = form.querySelector('.cart-update');

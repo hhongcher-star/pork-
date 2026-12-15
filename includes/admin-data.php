@@ -13,7 +13,7 @@ function admin_orders(?int $limit = null): array {
     $orders = $db->query($sql)->fetchAll();
     if (!$orders) { return []; }
     $ids = array_map(static fn(array $order): int => (int)$order['id'], $orders);
-    $stmt = $db->prepare('SELECT order_id, product_name, quantity_kg, unit_price FROM order_items WHERE order_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY id');
+    $stmt = $db->prepare('SELECT order_id, product_name, quantity_kg, unit_price, sale_unit, package_count, package_weight_g FROM order_items WHERE order_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY id');
     $stmt->execute($ids);
     $items = [];
     foreach ($stmt as $item) { $items[(int)$item['order_id']][] = $item; }
