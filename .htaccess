@@ -9,7 +9,12 @@ RewriteEngine On
 RewriteRule ^private-([a-f0-9]{64})/?$ admin/access.php?key=$1 [L,QSA]
 RewriteRule ^(config|includes|database|components|node_modules)(/|$) - [F,L,NC]
 RewriteRule (^|/)\. - [F,L]
+RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$
+RewriteCond %{THE_REQUEST} \s/+[^?\ ]*\.php(?:[?\ ]|$) [NC]
+RewriteCond %{REQUEST_URI} ^(.*/)(products|product-details|about|contact|cart|checkout|order-success|login|register|my-orders)\.php$
+RewriteRule ^(?:products|product-details|about|contact|cart|checkout|order-success|login|register|my-orders)\.php$ %1%2 [R=301,L,NE]
+RewriteRule ^(products|product-details|about|contact|cart|checkout|order-success|login|register|my-orders)/?$ $1.php [L,QSA]
 </IfModule>
-<FilesMatch "^(package(-lock)?\.json|tailwind\.config\.js|README\.md)$">
+<FilesMatch "^(package(-lock)?\.json|tailwind\.config\.js|README\.md|local-router\.php)$">
 Require all denied
 </FilesMatch>

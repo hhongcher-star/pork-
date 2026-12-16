@@ -301,3 +301,22 @@ document.querySelectorAll('[data-recipe-editor]').forEach(editor => {
   });
   updateAddButton();
 });
+
+// Show only settings that apply to the selected sale mode.
+const saleMode = document.querySelector('[data-sale-mode]');
+if (saleMode) {
+  const settings = [...saleMode.form.querySelectorAll('[data-sale-setting]')];
+  const syncSaleSettings = () => {
+    settings.forEach(field => {
+      const visible = saleMode.value === 'both' || saleMode.value === field.dataset.saleSetting;
+      field.hidden = !visible;
+      const input = field.querySelector('input');
+      if (input) {
+        input.type = visible ? 'number' : 'hidden';
+        if (input.name === 'weight_step_g') input.required = visible;
+      }
+    });
+  };
+  saleMode.addEventListener('change', syncSaleSettings);
+  syncSaleSettings();
+}

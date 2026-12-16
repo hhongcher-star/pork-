@@ -8,7 +8,7 @@ For the existing preview on this computer, double-click `启动本地网站.cmd`
 
 1. Install PHP 8.2+ with PDO MySQL and MySQL 8 or a compatible MariaDB version.
 2. Create a database and import `database/schema.sql`, then `database/seed.sql`. Set `DB_HOST`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` as server environment variables. The seed contains illustrative prices, which must be reviewed before real use. Never commit credentials. No admin account is seeded.
-3. From this directory run `php -S localhost:8000` and open `http://localhost:8000/`. The storefront requires the database connection.
+3. From this directory run `php -S localhost:8000 local-router.php` and open `http://localhost:8000/`. The storefront requires the database connection.
 4. To rebuild CSS after editing, install Node.js **for development only**, run `npm ci`, then `npm run build:css`. The generated `assets/css/styles.css` is deployed; Node is not needed on the server.
 
 ## Hostinger shared hosting
@@ -16,7 +16,7 @@ For the existing preview on this computer, double-click `启动本地网站.cmd`
 1. Select PHP 8.2 or later and enable PDO MySQL in hPanel. Create a MySQL database and user; import the schema and seed using phpMyAdmin.
 2. Upload the contents of this folder to `public_html` (or a subdirectory), including `.htaccess` and compiled CSS. Do not upload `node_modules`, development scripts or secrets. If installed in a subdirectory, set `BASE_PATH` in `config/app.php` to that directory, e.g. `/meat`.
 3. Set database credentials, `PRODUCT_UPLOAD_DIR` and `SFM_ADMIN_ENTRY_HASH` in server environment variables. Alternatively, place `southern-fresh-config.php` **outside** the document root, alongside the site's `public_html` directory; the application loads it automatically. It must return an array with `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `PRODUCT_UPLOAD_DIR` and `SFM_ADMIN_ENTRY_HASH`. The upload directory must also be outside the document root. Environment variables take precedence; `SFM_CONFIG_FILE` can specify another external configuration path. Never place credentials, the private admin entry link or SQL backups in a publicly accessible location. Keep the supplied Apache restrictions enabled; verify direct access to `/config/`, `/includes/`, `/database/`, `/components/`, hidden files and development files returns 403. On non-Apache servers configure equivalent restrictions before deployment.
-4. Enable HTTPS and verify pages, links and WhatsApp on desktop and mobile. Lucide icons are loaded from a pinned CDN and require network access. The layout and content still load if the CDN is unavailable.
+4. Enable HTTPS and Apache mod_rewrite with `.htaccess` overrides to support storefront URLs without `.php`, then verify pages, links and WhatsApp on desktop and mobile. Lucide icons are loaded from a pinned CDN and require network access. The layout and content still load if the CDN is unavailable.
 
 ## Admin login setup
 

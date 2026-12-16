@@ -56,7 +56,7 @@ try {
 
     if (-not (Test-Website)) {
         if ((Test-Port '127.0.0.1' 8080) -or (Test-Port '::1' 8080)) { throw 'Port 8080 is in use by another website. Close that server and try again.' }
-        Start-Process -FilePath $php -ArgumentList '-S','localhost:8080' -WorkingDirectory $PSScriptRoot -WindowStyle Hidden | Out-Null
+        Start-Process -FilePath $php -ArgumentList '-S','localhost:8080','local-router.php' -WorkingDirectory $PSScriptRoot -WindowStyle Hidden | Out-Null
         $ready = $false
         for ($attempt = 0; $attempt -lt 10; $attempt++) {
             Start-Sleep -Seconds 1
