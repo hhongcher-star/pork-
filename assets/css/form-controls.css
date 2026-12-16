@@ -12,6 +12,7 @@ button.ui-control-button[aria-invalid=true]{border-color:#b62d2a;box-shadow:0 0 
 .ui-control-button[aria-expanded=true] .ui-control-arrow{margin-top:4px;transform:rotate(225deg)}
 .ui-popup[hidden],.ui-validation-notice[hidden]{display:none!important}
 .ui-popup{position:fixed;z-index:9999;box-sizing:border-box;overflow:auto;padding:6px;border:1px solid #eee0d9;border-radius:9px;background:#fff;box-shadow:0 12px 35px #3b17172b;color:#3d302c;font-family:Inter,"Noto Sans SC","Microsoft YaHei",Arial,sans-serif}
+dialog > .ui-popup{position:absolute}
 .ui-select-option{position:relative;display:flex;align-items:center;min-height:40px;padding:9px 35px 9px 12px;border-radius:5px;color:#55453d;font-size:13px;line-height:1.5;overflow-wrap:anywhere;cursor:pointer}
 .ui-select-option:hover,.ui-select-option.is-active{background:#faf3f0;color:#8b1515}
 .ui-select-option[aria-selected=true]{background:#f8ece9;color:#8b1515;font-weight:700}

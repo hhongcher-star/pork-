@@ -15,27 +15,38 @@
   }
   function positionPopup() {
     if (!currentPopup) return;
-    const {popup, button, kind} = currentPopup;
+    const {popup, button, kind, dialog} = currentPopup;
     if (!button.isConnected) { closePopup(); return; }
     const rect = button.getBoundingClientRect();
     if (rect.bottom <= 0 || rect.top >= window.innerHeight || rect.right <= 0 || rect.left >= window.innerWidth) { closePopup(); return; }
-    const margin = 12;
-    const availableWidth = Math.max(0, window.innerWidth - margin * 2);
+    const container = dialog ? dialog.getBoundingClientRect() : {left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight};
+    const margin = dialog ? 8 : 12;
+    const leftEdge = Math.max(0, container.left);
+    const rightEdge = Math.min(window.innerWidth, container.right);
+    const topEdge = Math.max(0, container.top);
+    const bottomEdge = Math.min(window.innerHeight, container.bottom);
+    const availableWidth = Math.max(0, rightEdge - leftEdge - margin * 2);
     const width = kind === 'date' ? Math.min(312, availableWidth) : Math.min(Math.max(rect.width, 175), availableWidth);
     popup.style.width = width + 'px';
-    popup.style.maxHeight = Math.max(120, window.innerHeight - margin * 2) + 'px';
+    popup.style.maxHeight = Math.max(0, bottomEdge - topEdge - margin * 2) + 'px';
     const height = popup.offsetHeight;
-    const below = window.innerHeight - rect.bottom - margin;
-    const top = below >= height + 6 || rect.top < height + 6 ? Math.min(rect.bottom + 6, window.innerHeight - height - margin) : rect.top - height - 6;
-    popup.style.top = Math.max(margin, top) + 'px';
-    popup.style.left = Math.max(margin, Math.min(rect.left, window.innerWidth - width - margin)) + 'px';
+    const below = bottomEdge - rect.bottom - margin;
+    const above = rect.top - topEdge - margin;
+    const preferredTop = below >= height + 6 || below >= above ? rect.bottom + 6 : rect.top - height - 6;
+    const top = Math.max(topEdge + margin, Math.min(preferredTop, bottomEdge - height - margin));
+    const left = Math.max(leftEdge + margin, Math.min(rect.left, rightEdge - width - margin));
+    popup.style.top = (top - (dialog ? container.top : 0)) + 'px';
+    popup.style.left = (left - (dialog ? container.left : 0)) + 'px';
   }
   function openPopup(popup, button, kind) {
     if (currentPopup?.button === button) { closePopup(); return false; }
     closePopup();
+    // Modal dialogs sit above the document's normal stacking context.
+    const dialog = button.closest('dialog[open]');
+    (dialog || document.body).appendChild(popup);
     popup.hidden = false;
     button.setAttribute('aria-expanded', 'true');
-    currentPopup = {popup, button, kind};
+    currentPopup = {popup, button, kind, dialog};
     positionPopup();
     return true;
   }
@@ -48,9 +59,7 @@
     return clone.textContent.trim().replace(/\s+/g, ' ') || control.name || '请选择';
   }
   function enhanceSelect(select) {
-    // The purchase form moves into a modal dialog. Its menu must use the
-    // browser's native select so it appears above the dialog on every device.
-    if (controls.has(select) || select.matches('[data-sale-unit]') || select.multiple || select.size > 1 || select.closest('template')) return;
+    if (controls.has(select) || select.multiple || select.size > 1 || select.closest('template')) return;
     const name = labelFor(select);
     const controlLabel = select.labels?.[0];
     const wrap = document.createElement('span');
@@ -322,6 +331,7 @@
     setTimeout(() => { invalidShown = false; }, 0);
   }, true);
   document.addEventListener('input', event => { if (event.target instanceof HTMLElement) event.target.removeAttribute('aria-invalid'); });
+  document.addEventListener('close', event => { if (currentPopup?.dialog === event.target) closePopup(); }, true);
   document.addEventListener('pointerdown', event => { if (currentPopup && !currentPopup.popup.contains(event.target) && !currentPopup.button.contains(event.target)) closePopup(); });
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && currentPopup) { event.preventDefault(); closePopup(true); } });
   window.addEventListener('resize', positionPopup);
