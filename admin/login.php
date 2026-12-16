@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 ?>
 <!doctype html>
 <html lang="zh-Hans">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>后台登录 | 南马鲜肉批发</title><link rel="stylesheet" href="<?= e(url('assets/css/admin.css') . '?v=' . substr(hash_file('sha256', __DIR__ . '/../assets/css/admin.css'), 0, 12)) ?>"><link rel="stylesheet" href="<?= e(url('assets/css/admin-guide.css') . '?v=' . substr(hash_file('sha256', __DIR__ . '/../assets/css/admin-guide.css'), 0, 12)) ?>"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>后台登录 | 南马鲜肉批发</title><link rel="icon" type="image/svg+xml" href="<?= e(url('assets/icons/favicon.svg') . '?v=' . substr(hash_file('sha256', __DIR__ . '/../assets/icons/favicon.svg'), 0, 12)) ?>"><link rel="stylesheet" href="<?= e(url('assets/css/admin.css') . '?v=' . substr(hash_file('sha256', __DIR__ . '/../assets/css/admin.css'), 0, 12)) ?>"><link rel="stylesheet" href="<?= e(url('assets/css/admin-guide.css') . '?v=' . substr(hash_file('sha256', __DIR__ . '/../assets/css/admin-guide.css'), 0, 12)) ?>"></head>
 <body class="login-page">
   <main class="login-shell">
     <section class="login-aside" aria-label="南马鲜肉批发管理后台">

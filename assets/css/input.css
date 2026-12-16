@@ -491,7 +491,7 @@ html{scroll-padding-top:var(--site-header-height)}
 /* Keep both purchase options in their own row on phones and desktops. */
 .product-cart-form .sale-unit-choice{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#594c47;font-size:13px;font-weight:700;min-width:0}
 .product-cart-form .sale-unit-choice .ui-select{width:min(190px,65%);min-width:0}
-.product-cart-form .sale-unit-choice select:not(.ui-native-control){max-width:65%;min-height:38px}
+.product-cart-form .sale-unit-choice select:not(.ui-native-control){width:min(190px,65%);min-width:0;min-height:42px;padding:0 12px;border:1px solid #e6d9d2;border-radius:6px;background:#fff;color:#3d302c;font:inherit;font-size:14px;cursor:pointer}
 .purchase-form-slot .sale-dual .sale-unit-choice{grid-column:1/-1;grid-row:1}
 .purchase-form-slot .sale-dual .product-quantity{grid-row:2}
 .purchase-form-slot .sale-dual .weight-grams,.purchase-form-slot .sale-dual .product-subtotal{grid-row:3}

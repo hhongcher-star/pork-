@@ -48,7 +48,9 @@
     return clone.textContent.trim().replace(/\s+/g, ' ') || control.name || '请选择';
   }
   function enhanceSelect(select) {
-    if (controls.has(select) || select.multiple || select.size > 1 || select.closest('template')) return;
+    // The purchase form moves into a modal dialog. Its menu must use the
+    // browser's native select so it appears above the dialog on every device.
+    if (controls.has(select) || select.matches('[data-sale-unit]') || select.multiple || select.size > 1 || select.closest('template')) return;
     const name = labelFor(select);
     const controlLabel = select.labels?.[0];
     const wrap = document.createElement('span');
